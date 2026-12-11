@@ -1,0 +1,238 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout — SurplusGuard</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#16834A',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#E6F6EA',
+        'on-primary-container': '#00391C',
+        'secondary': '#36A66A',
+        'on-secondary': '#00210F',
+        'secondary-container': '#C1FFD3',
+        'on-secondary-container': '#00210F',
+        'accent': '#FF9F43',
+        'on-accent': '#2E1500',
+        'donation-highlight': '#E6F6EA',
+        'on-donation-highlight': '#00391C',
+        'discount-highlight': '#FFF1E3',
+        'on-discount-highlight': '#4C2700',
+        'background': '#F8FAF7',
+        'on-background': '#202820',
+        'surface': '#FFFFFF',
+        'on-surface': '#202820',
+        'surface-container-low': '#F6FEF7',
+        'surface-container': '#EBF3EB',
+        'surface-container-high': '#DDE5DD',
+        'on-surface-variant': '#58605B',
+        'secondary-text': '#737B75',
+        'outline': '#A5ADA7',
+        'outline-variant': '#DDE5DD',
+        'success': '#16834A',
+        'on-success': '#FFFFFF',
+        'success-container': '#E6F6EA',
+        'on-success-container': '#00391C',
+        'warning': '#B36300',
+        'on-warning': '#070707',
+        'warning-container': '#FFF1E3',
+        'on-warning-container': '#4C2700',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#410002',
+        'info': '#0053DB',
+        'on-info': '#FFFFFF',
+        'info-container': '#EEF0FF',
+        'on-info-container': '#00174B',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Poppins"', 'sans-serif'],
+        'headline': ['"Poppins"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;family=Poppins:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <header class="sticky top-0 z-30 bg-surface border-b border-outline-variant">
+    <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg h-16 flex items-center gap-gutter-sm">
+      <a href="../07-shopping-cart/ShoppingCart.html" aria-label="Back to Cart" class="w-10 h-10 rounded-full border border-outline-variant flex items-center justify-center text-on-surface hover:bg-surface-container">
+        <span class="material-symbols-outlined">arrow_back</span>
+      </a>
+      <h1 class="font-headline text-title-lg text-on-surface">Checkout</h1>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-lg py-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+    <div class="lg:col-span-8 flex flex-col gap-gutter-lg">
+      <!-- Customer Details -->
+      <section class="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+        <h2 class="font-headline text-title-lg text-on-surface">Customer Details</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface">Full Name</span>
+            <input type="text" value="Ananya Sharma" class="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md focus:border-primary focus:ring-primary">
+          </label>
+          <label class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-md text-on-surface">Phone Number</span>
+            <input type="tel" value="+91 98480 12345" class="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md focus:border-primary focus:ring-primary">
+          </label>
+        </div>
+      </section>
+
+      <!-- Pickup Time Selection -->
+      <section class="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 class="font-headline text-title-lg text-on-surface">Select Pickup Time Slot</h2>
+          <span class="text-body-sm text-on-surface-variant">Deadline: 8:30 PM Today</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+          <label class="border-2 border-primary bg-primary-container rounded-lg p-gutter-md cursor-pointer flex items-center gap-gutter-sm">
+            <input type="radio" name="slot" checked class="text-primary focus:ring-primary">
+            <div>
+              <span class="font-label text-label-md text-on-primary-container block">7:15 PM – 7:45 PM</span>
+              <span class="text-body-sm text-on-primary-container">Recommended</span>
+            </div>
+          </label>
+          <label class="border border-outline-variant rounded-lg p-gutter-md cursor-pointer flex items-center gap-gutter-sm hover:border-primary">
+            <input type="radio" name="slot" class="text-primary focus:ring-primary">
+            <div>
+              <span class="font-label text-label-md text-on-surface block">7:45 PM – 8:15 PM</span>
+              <span class="text-body-sm text-on-surface-variant">Available</span>
+            </div>
+          </label>
+          <label class="border border-outline-variant rounded-lg p-gutter-md cursor-pointer flex items-center gap-gutter-sm hover:border-primary">
+            <input type="radio" name="slot" class="text-primary focus:ring-primary">
+            <div>
+              <span class="font-label text-label-md text-on-surface block">8:15 PM – 8:30 PM</span>
+              <span class="text-body-sm text-on-surface-variant">Last slot</span>
+            </div>
+          </label>
+        </div>
+      </section>
+
+      <!-- Payment Options -->
+      <section class="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+        <h2 class="font-headline text-title-lg text-on-surface">Payment Options</h2>
+        <div class="flex flex-col gap-gutter-sm">
+          <label class="border-2 border-primary bg-surface-container-low rounded-lg p-gutter-md cursor-pointer flex items-center justify-between">
+            <div class="flex items-center gap-gutter-sm">
+              <input type="radio" name="payment" checked class="text-primary focus:ring-primary">
+              <div>
+                <span class="font-label text-label-lg text-on-surface block">Online Payment (UPI / Card / NetBanking)</span>
+                <span class="text-body-sm text-on-surface-variant">Instant confirmation with QR &amp; OTP pickup pass</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-primary" aria-hidden="true">qr_code_2</span>
+          </label>
+          <label class="border border-outline-variant rounded-lg p-gutter-md cursor-pointer flex items-center justify-between hover:border-primary">
+            <div class="flex items-center gap-gutter-sm">
+              <input type="radio" name="payment" class="text-primary focus:ring-primary">
+              <div>
+                <span class="font-label text-label-lg text-on-surface block">Cash on Pickup</span>
+                <span class="text-body-sm text-on-surface-variant">Supported by Green Leaf Restaurant at counter</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">payments</span>
+          </label>
+        </div>
+      </section>
+    </div>
+
+    <!-- Order Summary -->
+    <aside class="lg:col-span-4 bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+      <h2 class="font-headline text-title-lg text-on-surface">Order Summary</h2>
+      <div class="text-body-sm text-on-surface-variant pb-gutter-sm border-b border-outline-variant">
+        <strong class="text-on-surface block">Green Leaf Restaurant</strong>
+        <span>Benz Circle, Vijayawada</span>
+      </div>
+      <div class="flex flex-col gap-gutter-xs text-body-md border-b border-outline-variant pb-gutter-md tabular-nums">
+        <div class="flex justify-between">
+          <span>1 × Veg Thali</span>
+          <span>₹60</span>
+        </div>
+        <div class="flex justify-between">
+          <span>2 × Vegetable Puffs</span>
+          <span>₹40</span>
+        </div>
+      </div>
+      <div class="flex justify-between items-baseline tabular-nums">
+        <span class="font-headline text-title-md text-on-surface">Total Payable</span>
+        <span class="font-display text-headline-md text-primary">₹100</span>
+      </div>
+      <a href="../09-order-confirmation/OrderConfirmation.html" class="w-full inline-flex items-center justify-center bg-primary text-on-primary py-3 rounded font-label text-label-lg hover:bg-on-primary-container transition-colors">
+        Confirm Order • ₹100
+      </a>
+    </aside>
+  </main>
+
+
+
+</body></html>

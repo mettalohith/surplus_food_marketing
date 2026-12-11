@@ -1,0 +1,302 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import foodService from '../../services/foodService';
+import donationService from '../../services/donationService';
+import LoadingSpinner from '../../components/LoadingSpinner';
+import ErrorBanner from '../../components/ErrorBanner';
+import { extractErrorMessage, resolveAssetUrl } from '../../services/api';
+import {
+  FALLBACK_FOOD_IMAGE,
+  formatDateTime,
+  toLocalDateTimeInputValue,
+} from '../../utils/formatters';
+
+export const DonationDetailsPage = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { showToast } = useToast();
+
+  const [listing, setListing] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const [form, setForm] = useState({
+    requestedQuantity: 10,
+    numberOfBeneficiaries: 10,
+    pickupPreference: 'ngo_pickup',
+    requestedPickupTime: toLocalDateTimeInputValue(new Date(Date.now() + 60 * 60 * 1000)),
+    contactPerson: user?.ngoDetails?.contactPerson || user?.name || '',
+    contactPhone: user?.phone || '',
+    specialInstructions: '',
+  });
+
+  const loadListing = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await foodService.getById(id);
+      const item = res.data?.listing;
+      setListing(item);
+      if (item) {
+        const defaultQty = Math.min(item.quantityAvailable || 1, 10);
+        setForm((p) => ({
+          ...p,
+          requestedQuantity: defaultQty,
+          numberOfBeneficiaries: defaultQty,
+        }));
+      }
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Unable to load donation listing details.'));
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    loadListing();
+  }, [loadListing]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setSubmitting(true);
+    setError('');
+    try {
+      const idempotencyKey = `don-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const res = await donationService.requestDonation({
+        foodListingId: listing._id,
+        requestedQuantity: Number(form.requestedQuantity),
+        numberOfBeneficiaries: Number(form.numberOfBeneficiaries),
+        pickupPreference: form.pickupPreference,
+        requestedPickupTime: form.requestedPickupTime
+          ? new Date(form.requestedPickupTime).toISOString()
+          : undefined,
+        contactPerson: form.contactPerson,
+        contactPhone: form.contactPhone,
+        specialInstructions: form.specialInstructions,
+        idempotencyKey,
+      });
+
+      showToast('Donation request submitted to restaurant!', 'success');
+      navigate(`/ngo/pickup/${res.data?.donationRequest?._id}`);
+    } catch (err) {
+      setError(extractErrorMessage(err, 'Failed to submit donation request.'));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="bg-background text-on-background font-body min-h-screen flex flex-col">
+      <header className="bg-surface border-b border-outline-variant h-16 px-gutter-md lg:px-gutter-lg flex items-center gap-gutter-sm">
+        <Link
+          to="/ngo/find-food"
+          aria-label="Back to Find Free Food"
+          className="w-10 h-10 rounded-full border border-outline-variant flex items-center justify-center text-on-surface hover:bg-surface-container"
+        >
+          <span className="material-symbols-outlined">arrow_back</span>
+        </Link>
+        <h1 className="font-headline text-title-lg text-on-surface">Donation Details</h1>
+      </header>
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-lg py-gutter-lg">
+        {loading ? (
+          <LoadingSpinner label="Loading donation details..." />
+        ) : !listing ? (
+          <ErrorBanner message={error || 'Donation listing not found.'} onRetry={loadListing} />
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+            <div className="lg:col-span-7 flex flex-col gap-gutter-md">
+              <div className="relative rounded-xl overflow-hidden border border-outline-variant bg-surface">
+                <img
+                  src={resolveAssetUrl(listing.foodImage, FALLBACK_FOOD_IMAGE)}
+                  onError={(e) => {
+                    e.currentTarget.src = FALLBACK_FOOD_IMAGE;
+                  }}
+                  alt={listing.foodName}
+                  className="w-full h-80 object-cover"
+                />
+                <span className="absolute top-4 left-4 bg-donation-highlight text-on-donation-highlight px-3 py-1 rounded-full font-label text-label-md">
+                  FREE DONATION
+                </span>
+              </div>
+
+              <div className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+                <h2 className="font-headline text-headline-md text-on-surface">
+                  {listing.foodName} ({listing.quantityAvailable} {listing.quantityUnit})
+                </h2>
+                <p className="text-body-md text-on-surface-variant">
+                  Offered by{' '}
+                  <strong className="text-on-surface">
+                    {listing.restaurantId?.restaurantName}
+                  </strong>{' '}
+                  • {listing.restaurantId?.address}
+                </p>
+                <p className="text-body-md text-on-surface-variant">{listing.description}</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm text-body-sm">
+                  <div className="p-gutter-sm rounded bg-surface-container-low">
+                    <span className="text-on-surface-variant block">Preparation Time</span>
+                    <strong className="text-on-surface">
+                      {formatDateTime(listing.preparationDateTime)}
+                    </strong>
+                  </div>
+                  <div className="p-gutter-sm rounded bg-warning-container">
+                    <span className="text-on-warning-container block">Safe Pickup Deadline</span>
+                    <strong className="text-on-warning-container">
+                      {formatDateTime(listing.pickupDeadline)}
+                    </strong>
+                  </div>
+                  <div className="p-gutter-sm rounded bg-surface-container-low">
+                    <span className="text-on-surface-variant block">Storage Details</span>
+                    <strong className="text-on-surface">
+                      {listing.storageInstructions || 'Food-grade containers'}
+                    </strong>
+                  </div>
+                  <div className="p-gutter-sm rounded bg-surface-container-low">
+                    <span className="text-on-surface-variant block">Allergens</span>
+                    <strong className="text-on-surface">
+                      {listing.allergens?.length ? listing.allergens.join(', ') : 'None declared'}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Request Form */}
+            <form
+              onSubmit={handleSubmit}
+              className="lg:col-span-5 bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md shadow-sm"
+            >
+              <h2 className="font-headline text-title-lg text-on-surface">
+                Request This Donation
+              </h2>
+
+              <ErrorBanner message={error} />
+
+              {user?.verificationStatus !== 'verified' && (
+                <div className="bg-warning-container text-on-warning-container rounded p-gutter-sm text-body-sm">
+                  Your NGO account must be verified by an administrator before submitting requests.
+                </div>
+              )}
+
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-md text-on-surface">
+                  Quantity Required (Max {listing.quantityAvailable} {listing.quantityUnit})
+                </span>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  max={listing.quantityAvailable}
+                  value={form.requestedQuantity}
+                  onChange={(e) => setForm((p) => ({ ...p, requestedQuantity: e.target.value }))}
+                  className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md tabular-nums focus:border-primary focus:ring-primary"
+                />
+              </label>
+
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-md text-on-surface">
+                  Number of Beneficiaries
+                </span>
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  value={form.numberOfBeneficiaries}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, numberOfBeneficiaries: e.target.value }))
+                  }
+                  className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md tabular-nums focus:border-primary focus:ring-primary"
+                />
+              </label>
+
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-md text-on-surface">
+                  Pickup Preference
+                </span>
+                <select
+                  value={form.pickupPreference}
+                  onChange={(e) => setForm((p) => ({ ...p, pickupPreference: e.target.value }))}
+                  className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md focus:border-primary focus:ring-primary"
+                >
+                  <option value="ngo_pickup">NGO Self-Pickup at Restaurant</option>
+                  <option value="restaurant_dropoff">Request Restaurant Drop-off</option>
+                  <option value="flexible">Flexible</option>
+                </select>
+              </label>
+
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-md text-on-surface">
+                  Requested Pickup Time
+                </span>
+                <input
+                  type="datetime-local"
+                  value={form.requestedPickupTime}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, requestedPickupTime: e.target.value }))
+                  }
+                  className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-sm focus:border-primary focus:ring-primary"
+                />
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+                <label className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-md text-on-surface">Contact Person</span>
+                  <input
+                    type="text"
+                    required
+                    value={form.contactPerson}
+                    onChange={(e) => setForm((p) => ({ ...p, contactPerson: e.target.value }))}
+                    className="rounded border border-outline-variant px-gutter-md py-2 text-body-md"
+                  />
+                </label>
+                <label className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-md text-on-surface">Contact Phone</span>
+                  <input
+                    type="tel"
+                    required
+                    value={form.contactPhone}
+                    onChange={(e) => setForm((p) => ({ ...p, contactPhone: e.target.value }))}
+                    className="rounded border border-outline-variant px-gutter-md py-2 text-body-md"
+                  />
+                </label>
+              </div>
+
+              <label className="flex flex-col gap-gutter-xs">
+                <span className="font-label text-label-md text-on-surface">
+                  Special Instructions
+                </span>
+                <textarea
+                  rows={2}
+                  value={form.specialInstructions}
+                  onChange={(e) =>
+                    setForm((p) => ({ ...p, specialInstructions: e.target.value }))
+                  }
+                  placeholder="We will bring insulated food carriers..."
+                  className="rounded border border-outline-variant px-gutter-md py-2 text-body-md"
+                />
+              </label>
+
+              <button
+                type="submit"
+                disabled={
+                  submitting ||
+                  user?.verificationStatus !== 'verified' ||
+                  listing.quantityAvailable <= 0
+                }
+                className="w-full bg-primary text-on-primary py-3 rounded font-label text-label-lg hover:bg-on-primary-container transition-colors disabled:opacity-60"
+              >
+                {submitting ? 'Submitting Request...' : 'Request Donation'}
+              </button>
+            </form>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+};
+
+export default DonationDetailsPage;

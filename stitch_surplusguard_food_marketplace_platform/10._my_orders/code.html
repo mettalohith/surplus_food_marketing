@@ -1,0 +1,234 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Orders — SurplusGuard</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#16834A',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#E6F6EA',
+        'on-primary-container': '#00391C',
+        'secondary': '#36A66A',
+        'on-secondary': '#00210F',
+        'secondary-container': '#C1FFD3',
+        'on-secondary-container': '#00210F',
+        'accent': '#FF9F43',
+        'on-accent': '#2E1500',
+        'donation-highlight': '#E6F6EA',
+        'on-donation-highlight': '#00391C',
+        'discount-highlight': '#FFF1E3',
+        'on-discount-highlight': '#4C2700',
+        'background': '#F8FAF7',
+        'on-background': '#202820',
+        'surface': '#FFFFFF',
+        'on-surface': '#202820',
+        'surface-container-low': '#F6FEF7',
+        'surface-container': '#EBF3EB',
+        'surface-container-high': '#DDE5DD',
+        'on-surface-variant': '#58605B',
+        'secondary-text': '#737B75',
+        'outline': '#A5ADA7',
+        'outline-variant': '#DDE5DD',
+        'success': '#16834A',
+        'on-success': '#FFFFFF',
+        'success-container': '#E6F6EA',
+        'on-success-container': '#00391C',
+        'warning': '#B36300',
+        'on-warning': '#070707',
+        'warning-container': '#FFF1E3',
+        'on-warning-container': '#4C2700',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#410002',
+        'info': '#0053DB',
+        'on-info': '#FFFFFF',
+        'info-container': '#EEF0FF',
+        'on-info-container': '#00174B',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Poppins"', 'sans-serif'],
+        'headline': ['"Poppins"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;family=Poppins:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; } [hidden] { display: none !important; }</style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[1024px] flex flex-col pb-20 lg:pb-0" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <header class="sticky top-0 z-30 bg-surface border-b border-outline-variant">
+    <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg h-16 flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md">
+        <a href="../04-customer-home/CustomerHome.html" class="flex items-center gap-gutter-sm">
+          <span class="w-9 h-9 rounded bg-primary text-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">eco</span>
+          </span>
+          <span class="font-headline text-title-lg text-on-surface hidden sm:inline">SurplusGuard</span>
+        </a>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <a href="../05-explore-food/ExploreFood.html" class="hidden lg:inline-flex px-gutter-sm py-1.5 font-label text-label-lg text-on-surface-variant hover:text-primary">Explore</a>
+        <a href="MyOrders.html" class="hidden lg:inline-flex px-gutter-sm py-1.5 font-label text-label-lg text-primary">My Orders</a>
+        <a href="../07-shopping-cart/ShoppingCart.html" aria-label="Shopping Cart" class="w-10 h-10 rounded-full border border-outline-variant bg-surface flex items-center justify-center text-on-surface hover:bg-surface-container">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">shopping_bag</span>
+        </a>
+        <a href="../11-customer-profile/CustomerProfile.html" aria-label="Customer Profile" class="w-10 h-10 rounded-full bg-primary-container text-on-primary-container font-label text-label-md flex items-center justify-center">AS</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-gutter-md lg:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-lg">
+    <h1 class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface">My Orders</h1>
+
+    <div role="tablist" aria-label="Order status" class="flex flex-wrap gap-gutter-sm border-b border-outline-variant pb-gutter-sm">
+      <button role="tab" aria-selected="true" data-tab="active" class="order-tab px-gutter-md py-2 rounded-full bg-primary text-on-primary font-label text-label-lg">Active Orders (1)</button>
+      <button role="tab" aria-selected="false" data-tab="completed" class="order-tab px-gutter-md py-2 rounded-full bg-surface border border-outline-variant text-on-surface-variant font-label text-label-lg">Completed Orders (2)</button>
+      <button role="tab" aria-selected="false" data-tab="cancelled" class="order-tab px-gutter-md py-2 rounded-full bg-surface border border-outline-variant text-on-surface-variant font-label text-label-lg">Cancelled Orders (1)</button>
+    </div>
+
+    <section id="panel-active" class="order-panel flex flex-col gap-gutter-md">
+      <article class="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="font-mono text-mono-md text-on-surface font-semibold">#SG-4821</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-info-container text-on-info-container font-label text-label-sm">Ready for Pickup</span>
+          </div>
+          <h2 class="font-headline text-title-lg text-on-surface">Green Leaf Restaurant</h2>
+          <p class="text-body-md text-on-surface-variant">1 × Veg Thali, 2 × Vegetable Puffs</p>
+          <p class="text-body-sm text-on-surface-variant">11 Dec 2026 • Pickup by 8:30 PM • OTP: <strong class="font-mono text-primary">4829</strong></p>
+        </div>
+        <div class="flex sm:flex-col items-center sm:items-end justify-between gap-gutter-sm">
+          <span class="font-headline text-title-lg text-on-surface tabular-nums">₹100</span>
+          <a href="../09-order-confirmation/OrderConfirmation.html" class="px-gutter-md py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-on-primary-container">Order Details</a>
+        </div>
+      </article>
+    </section>
+
+    <section id="panel-completed" hidden class="order-panel flex flex-col gap-gutter-md">
+      <article class="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="font-mono text-mono-md text-on-surface font-semibold">#SG-4790</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Completed</span>
+          </div>
+          <h2 class="font-headline text-title-lg text-on-surface">Deccan Spice Kitchen</h2>
+          <p class="text-body-md text-on-surface-variant">1 × Chicken Biryani</p>
+          <p class="text-body-sm text-on-surface-variant">09 Dec 2026 • Collected at 8:05 PM</p>
+        </div>
+        <div class="flex sm:flex-col items-center sm:items-end justify-between gap-gutter-sm">
+          <span class="font-headline text-title-lg text-on-surface tabular-nums">₹90</span>
+          <a href="../06-food-details/FoodDetails.html" class="px-gutter-md py-2 rounded border border-outline-variant text-on-surface font-label text-label-md hover:bg-surface-container">Order Details</a>
+        </div>
+      </article>
+    </section>
+
+    <section id="panel-cancelled" hidden class="order-panel flex flex-col gap-gutter-md">
+      <article class="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="font-mono text-mono-md text-on-surface font-semibold">#SG-4712</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm">Cancelled</span>
+          </div>
+          <h2 class="font-headline text-title-lg text-on-surface">Oven Fresh Bakers</h2>
+          <p class="text-body-md text-on-surface-variant">2 × Bakery Cake Slice</p>
+          <p class="text-body-sm text-on-surface-variant">04 Dec 2026 • Refunded to UPI</p>
+        </div>
+        <div class="flex sm:flex-col items-center sm:items-end justify-between gap-gutter-sm">
+          <span class="font-headline text-title-lg text-on-surface tabular-nums">₹80</span>
+          <a href="../05-explore-food/ExploreFood.html" class="px-gutter-md py-2 rounded border border-outline-variant text-on-surface font-label text-label-md hover:bg-surface-container">Reorder</a>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <nav aria-label="Mobile customer navigation" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-outline-variant h-16 grid grid-cols-5">
+    <a href="../04-customer-home/CustomerHome.html" class="flex flex-col items-center justify-center text-on-surface-variant"><span class="material-symbols-outlined text-title-lg">home</span><span class="text-label-sm font-label">Home</span></a>
+    <a href="../05-explore-food/ExploreFood.html" class="flex flex-col items-center justify-center text-on-surface-variant"><span class="material-symbols-outlined text-title-lg">search</span><span class="text-label-sm font-label">Explore</span></a>
+    <a href="../07-shopping-cart/ShoppingCart.html" class="flex flex-col items-center justify-center text-on-surface-variant"><span class="material-symbols-outlined text-title-lg">shopping_bag</span><span class="text-label-sm font-label">Cart</span></a>
+    <a href="MyOrders.html" class="flex flex-col items-center justify-center text-primary"><span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">receipt_long</span><span class="text-label-sm font-label">Orders</span></a>
+    <a href="../11-customer-profile/CustomerProfile.html" class="flex flex-col items-center justify-center text-on-surface-variant"><span class="material-symbols-outlined text-title-lg">person</span><span class="text-label-sm font-label">Profile</span></a>
+  </nav>
+
+  <script>
+    document.querySelectorAll('.order-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        const target = tab.dataset.tab;
+        document.querySelectorAll('.order-tab').forEach(t => {
+          t.classList.remove('bg-primary', 'text-on-primary');
+          t.classList.add('bg-surface', 'border', 'border-outline-variant', 'text-on-surface-variant');
+        });
+        tab.classList.remove('bg-surface', 'border', 'border-outline-variant', 'text-on-surface-variant');
+        tab.classList.add('bg-primary', 'text-on-primary');
+        document.querySelectorAll('.order-panel').forEach(p => p.hidden = true);
+        document.getElementById('panel-' + target).hidden = false;
+      });
+    });
+  </script>
+
+
+</body></html>

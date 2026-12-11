@@ -1,0 +1,98 @@
+import mongoose from 'mongoose';
+
+const donationRequestSchema = new mongoose.Schema(
+  {
+    donationId: {
+      type: String,
+      required: true,
+      unique: true,
+    },
+    foodListingId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'FoodListing',
+      required: true,
+      index: true,
+    },
+    restaurantId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Restaurant',
+      required: true,
+      index: true,
+    },
+    ngoId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      index: true,
+    },
+    requestedQuantity: {
+      type: Number,
+      required: [true, 'Requested quantity is required'],
+      min: [1, 'Requested quantity must be at least 1'],
+    },
+    numberOfBeneficiaries: {
+      type: Number,
+      required: [true, 'Number of beneficiaries is required'],
+      min: [1, 'Number of beneficiaries must be at least 1'],
+    },
+    pickupPreference: {
+      type: String,
+      enum: ['ngo_pickup', 'restaurant_dropoff', 'flexible'],
+      default: 'ngo_pickup',
+    },
+    requestedPickupTime: {
+      type: Date,
+    },
+    contactPerson: {
+      type: String,
+      required: [true, 'Contact person is required'],
+      trim: true,
+    },
+    contactPhone: {
+      type: String,
+      required: [true, 'Contact phone is required'],
+      trim: true,
+    },
+    specialInstructions: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    pickupCode: {
+      type: String,
+      required: true,
+    },
+    status: {
+      type: String,
+      enum: ['pending', 'accepted', 'rejected', 'ready_for_pickup', 'completed', 'cancelled'],
+      default: 'pending',
+      index: true,
+    },
+    rejectionReason: {
+      type: String,
+      trim: true,
+    },
+    cancellationReason: {
+      type: String,
+      trim: true,
+    },
+    idempotencyKey: {
+      type: String,
+      trim: true,
+    },
+    completedAt: {
+      type: Date,
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+donationRequestSchema.index(
+  { ngoId: 1, idempotencyKey: 1 },
+  { unique: true, partialFilterExpression: { idempotencyKey: { $type: 'string' } } }
+);
+
+const DonationRequest = mongoose.model('DonationRequest', donationRequestSchema);
+export default DonationRequest;

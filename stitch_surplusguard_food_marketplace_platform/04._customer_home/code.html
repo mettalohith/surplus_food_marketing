@@ -1,0 +1,463 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Customer Home — SurplusGuard</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#16834A',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#E6F6EA',
+        'on-primary-container': '#00391C',
+        'secondary': '#36A66A',
+        'on-secondary': '#00210F',
+        'secondary-container': '#C1FFD3',
+        'on-secondary-container': '#00210F',
+        'accent': '#FF9F43',
+        'on-accent': '#2E1500',
+        'donation-highlight': '#E6F6EA',
+        'on-donation-highlight': '#00391C',
+        'discount-highlight': '#FFF1E3',
+        'on-discount-highlight': '#4C2700',
+        'background': '#F8FAF7',
+        'on-background': '#202820',
+        'surface': '#FFFFFF',
+        'on-surface': '#202820',
+        'surface-container-low': '#F6FEF7',
+        'surface-container': '#EBF3EB',
+        'surface-container-high': '#DDE5DD',
+        'on-surface-variant': '#58605B',
+        'secondary-text': '#737B75',
+        'outline': '#A5ADA7',
+        'outline-variant': '#DDE5DD',
+        'success': '#16834A',
+        'on-success': '#FFFFFF',
+        'success-container': '#E6F6EA',
+        'on-success-container': '#00391C',
+        'warning': '#B36300',
+        'on-warning': '#070707',
+        'warning-container': '#FFF1E3',
+        'on-warning-container': '#4C2700',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#410002',
+        'info': '#0053DB',
+        'on-info': '#FFFFFF',
+        'info-container': '#EEF0FF',
+        'on-info-container': '#00174B',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Poppins"', 'sans-serif'],
+        'headline': ['"Poppins"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;family=Poppins:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[1024px] flex flex-col pb-20 lg:pb-0" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Customer Header -->
+  <header class="sticky top-0 z-30 bg-surface border-b border-outline-variant">
+    <div class="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg h-16 flex items-center justify-between gap-gutter-md">
+      <div class="flex items-center gap-gutter-md">
+        <a href="CustomerHome.html" class="flex items-center gap-gutter-sm shrink-0">
+          <span class="w-9 h-9 rounded bg-primary text-on-primary flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">eco</span>
+          </span>
+          <span class="font-headline text-title-lg text-on-surface hidden sm:inline">SurplusGuard</span>
+        </a>
+        <div class="hidden md:flex items-center gap-gutter-xs px-gutter-sm py-1.5 rounded bg-surface-container-low border border-outline-variant text-body-sm text-on-surface">
+          <span class="material-symbols-outlined text-primary text-title-md" aria-hidden="true">location_on</span>
+          <select aria-label="Select location" class="bg-transparent border-0 p-0 pr-6 text-body-sm font-medium text-on-surface focus:ring-0">
+            <option>Benz Circle, Vijayawada</option>
+            <option>MG Road, Vijayawada</option>
+            <option>Patamata, Vijayawada</option>
+          </select>
+        </div>
+      </div>
+
+      <form action="../05-explore-food/ExploreFood.html" class="flex-1 max-w-md hidden sm:block">
+        <div class="relative flex items-center">
+          <span class="material-symbols-outlined absolute left-3 text-on-surface-variant text-title-md pointer-events-none" aria-hidden="true">search</span>
+          <input type="search" placeholder="Search veg thali, biryani, bakery..." class="w-full rounded-full border border-outline-variant bg-background pl-10 pr-gutter-md py-2 text-body-sm text-on-surface placeholder:text-secondary-text focus:border-primary focus:ring-primary">
+        </div>
+      </form>
+
+      <div class="flex items-center gap-gutter-sm">
+        <a href="../05-explore-food/ExploreFood.html" class="hidden lg:inline-flex px-gutter-sm py-1.5 font-label text-label-lg text-on-surface-variant hover:text-primary">Explore</a>
+        <a href="../10-my-orders/MyOrders.html" class="hidden lg:inline-flex px-gutter-sm py-1.5 font-label text-label-lg text-on-surface-variant hover:text-primary">My Orders</a>
+        <a href="../07-shopping-cart/ShoppingCart.html" aria-label="Shopping Cart" class="relative w-10 h-10 rounded-full border border-outline-variant bg-surface flex items-center justify-center text-on-surface hover:bg-surface-container">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">shopping_bag</span>
+          <span class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-primary text-on-primary text-label-sm flex items-center justify-center tabular-nums">2</span>
+        </a>
+        <button type="button" aria-label="Notifications" class="relative w-10 h-10 rounded-full border border-outline-variant bg-surface flex items-center justify-center text-on-surface hover:bg-surface-container">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">notifications</span>
+          <span class="absolute top-2 right-2 w-2 h-2 rounded-full bg-accent"></span>
+        </button>
+        <a href="../11-customer-profile/CustomerProfile.html" aria-label="Customer Profile" class="w-10 h-10 rounded-full bg-primary-container text-on-primary-container font-label text-label-md flex items-center justify-center">AS</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-xl">
+    <!-- Hero Banner -->
+    <section class="bg-surface border border-outline-variant rounded-xl p-gutter-lg lg:p-gutter-xl grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center">
+      <div class="lg:col-span-7 flex flex-col gap-gutter-md">
+        <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface text-balance">
+          Delicious food. Amazing prices. Less waste.
+        </h1>
+        <p class="text-body-md text-on-surface-variant max-w-prose">
+          Fresh surplus meals from trusted Vijayawada kitchens at 40–60% off, ready for pickup before closing.
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md pt-gutter-xs">
+          <a href="../05-explore-food/ExploreFood.html" class="bg-discount-highlight border border-accent rounded-lg p-gutter-md flex items-center gap-gutter-md hover:shadow-sm transition-shadow">
+            <span class="w-11 h-11 rounded-md bg-accent text-on-accent flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined" aria-hidden="true">local_offer</span>
+            </span>
+            <div>
+              <span class="font-headline text-title-md text-on-discount-highlight block">Discounted Food</span>
+              <span class="text-body-sm text-on-discount-highlight">Buy surplus meals at 50% off</span>
+            </div>
+          </a>
+          <a href="../19-find-free-food/FindFreeFood.html" class="bg-donation-highlight border border-primary rounded-lg p-gutter-md flex items-center gap-gutter-md hover:shadow-sm transition-shadow">
+            <span class="w-11 h-11 rounded-md bg-primary text-on-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined" aria-hidden="true">volunteer_activism</span>
+            </span>
+            <div>
+              <span class="font-headline text-title-md text-on-donation-highlight block">Free Food Donations</span>
+              <span class="text-body-sm text-on-donation-highlight">For eligible registered NGOs</span>
+            </div>
+          </a>
+        </div>
+      </div>
+      <div class="lg:col-span-5">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrCXvrBPY16Iz-n3R0O7VUYso-vTpsU1rtVQ63jFI-nFSwgrQPcMTRHUw_Y-z_Ls-ssFFKaSVKHGGcTCK9rBaIYUnjJLVcQ0BoUuDrph7ga6K7w-CilXISdR-jl_TvtsE5F8g1YqNh0Dn3w08-mConqkoA-WiKJrSudYc6L88Oc1mbGZnbt6vv_xlACPk5YShkB0WcUnV4fHi67Qj21KVFhtYMnERMzKeqax8ha1F3t2UTmt" alt="Fresh Indian Veg Thali" class="w-full h-56 object-cover rounded-lg border border-outline-variant">
+      </div>
+    </section>
+
+    <!-- Food Categories -->
+    <section aria-label="Food Categories">
+      <h2 class="font-headline text-headline-sm text-on-surface mb-gutter-md">Food Categories</h2>
+      <div class="flex flex-wrap gap-gutter-sm">
+        <a href="../05-explore-food/ExploreFood.html" class="px-gutter-md py-2 rounded-full bg-primary text-on-primary font-label text-label-md">All Meals</a>
+        <a href="../05-explore-food/ExploreFood.html" class="px-gutter-md py-2 rounded-full bg-surface border border-outline-variant text-on-surface font-label text-label-md hover:border-primary">Meals</a>
+        <a href="../05-explore-food/ExploreFood.html" class="px-gutter-md py-2 rounded-full bg-surface border border-outline-variant text-on-surface font-label text-label-md hover:border-primary">Bakery</a>
+        <a href="../05-explore-food/ExploreFood.html" class="px-gutter-md py-2 rounded-full bg-surface border border-outline-variant text-on-surface font-label text-label-md hover:border-primary">Snacks</a>
+        <a href="../05-explore-food/ExploreFood.html" class="px-gutter-md py-2 rounded-full bg-surface border border-outline-variant text-on-surface font-label text-label-md hover:border-primary">Vegetarian</a>
+        <a href="../05-explore-food/ExploreFood.html" class="px-gutter-md py-2 rounded-full bg-surface border border-outline-variant text-on-surface font-label text-label-md hover:border-primary">Non-Vegetarian</a>
+        <a href="../05-explore-food/ExploreFood.html" class="px-gutter-md py-2 rounded-full bg-surface border border-outline-variant text-on-surface font-label text-label-md hover:border-primary">Desserts</a>
+        <a href="../05-explore-food/ExploreFood.html" class="px-gutter-md py-2 rounded-full bg-surface border border-outline-variant text-on-surface font-label text-label-md hover:border-primary">Beverages</a>
+      </div>
+    </section>
+
+    <!-- Available Near You -->
+    <section>
+      <div class="flex items-center justify-between mb-gutter-md">
+        <h2 class="font-headline text-headline-sm text-on-surface">Available Near You</h2>
+        <a href="../05-explore-food/ExploreFood.html" class="font-label text-label-md text-primary hover:underline">See all</a>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg">
+        <article class="bg-surface border border-outline-variant rounded-lg overflow-hidden shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="relative h-44 bg-surface-container">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrCXvrBPY16Iz-n3R0O7VUYso-vTpsU1rtVQ63jFI-nFSwgrQPcMTRHUw_Y-z_Ls-ssFFKaSVKHGGcTCK9rBaIYUnjJLVcQ0BoUuDrph7ga6K7w-CilXISdR-jl_TvtsE5F8g1YqNh0Dn3w08-mConqkoA-WiKJrSudYc6L88Oc1mbGZnbt6vv_xlACPk5YShkB0WcUnV4fHi67Qj21KVFhtYMnERMzKeqax8ha1F3t2UTmt" alt="Veg Thali" class="w-full h-full object-cover">
+              <span class="absolute top-3 left-3 bg-discount-highlight text-on-discount-highlight px-2.5 py-1 rounded-full font-label text-label-sm">50% OFF</span>
+            </div>
+            <div class="p-gutter-md">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div>
+                  <h3 class="font-headline text-title-lg text-on-surface">Veg Thali</h3>
+                  <p class="text-body-sm text-on-surface-variant">Green Leaf Restaurant</p>
+                </div>
+                <div class="text-right tabular-nums">
+                  <span class="text-body-sm text-on-surface-variant line-through block">₹120</span>
+                  <span class="font-headline text-title-lg text-primary">₹60</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-body-sm text-on-surface-variant mt-gutter-sm pt-gutter-sm border-t border-outline-variant">
+                <span>6 left • 1.2 km</span>
+                <span>Pickup by 8:30 PM</span>
+              </div>
+            </div>
+          </div>
+          <div class="px-gutter-md pb-gutter-md">
+            <a href="../06-food-details/FoodDetails.html" class="w-full inline-flex items-center justify-center bg-primary text-on-primary py-2.5 rounded font-label text-label-lg hover:bg-on-primary-container transition-colors">View Details</a>
+          </div>
+        </article>
+
+        <article class="bg-surface border border-outline-variant rounded-lg overflow-hidden shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="relative h-44 bg-surface-container">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrA5hslZ5oGdgAXDgGRmTTwlMJFpWKBFLweZ6Qmlxjd3vz4YsHTg7i-xqBKfL2st2BUuHe7TapLuNN335LzTREaZeR7Q1MvOTuPWKR3zuimsQxNfGwYrjRUIsjEhzIUzuSXUiuFx221XNJY_c5yu2F83yByTYlzS4Y0h6H0ZJK1L-xZ5cUI6sutARhzJd_8lZwD7yfUelmVeTVYBajpmfZYMo7V9ttJvko7hKQwMeDqEdugLxwUHw-Rc1Q" alt="Chicken Biryani" class="w-full h-full object-cover">
+              <span class="absolute top-3 left-3 bg-discount-highlight text-on-discount-highlight px-2.5 py-1 rounded-full font-label text-label-sm">50% OFF</span>
+            </div>
+            <div class="p-gutter-md">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div>
+                  <h3 class="font-headline text-title-lg text-on-surface">Chicken Biryani</h3>
+                  <p class="text-body-sm text-on-surface-variant">Deccan Spice Kitchen</p>
+                </div>
+                <div class="text-right tabular-nums">
+                  <span class="text-body-sm text-on-surface-variant line-through block">₹180</span>
+                  <span class="font-headline text-title-lg text-primary">₹90</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-body-sm text-on-surface-variant mt-gutter-sm pt-gutter-sm border-t border-outline-variant">
+                <span>4 left • 1.8 km</span>
+                <span>Pickup by 9:00 PM</span>
+              </div>
+            </div>
+          </div>
+          <div class="px-gutter-md pb-gutter-md">
+            <a href="../06-food-details/FoodDetails.html" class="w-full inline-flex items-center justify-center bg-primary text-on-primary py-2.5 rounded font-label text-label-lg hover:bg-on-primary-container transition-colors">View Details</a>
+          </div>
+        </article>
+
+        <article class="bg-surface border border-outline-variant rounded-lg overflow-hidden shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="relative h-44 bg-surface-container">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDoXYnvthAIvYHJE-mW8TAVCXxvQtIXjjjFuLdXGFyYqiIMjjR-uXfER_fZbrJscnD2sfbf9nyiBDhF8tfIE7UfqynwxanDXwFcV8LINT_9jotekPsF146Kt5dWWFX_f2eNoZtswl0JWHPICH_PnIzNdDCddBeebP6YBCNyorQn7aRWE0ZOGaQRhGRXmgoUOmKj_skZ1rbOt-ktiH4wRQPfMif2_GP_ooUqTP8JzQ-z7IBq" alt="Idli Pack" class="w-full h-full object-cover">
+              <span class="absolute top-3 left-3 bg-discount-highlight text-on-discount-highlight px-2.5 py-1 rounded-full font-label text-label-sm">50% OFF</span>
+            </div>
+            <div class="p-gutter-md">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div>
+                  <h3 class="font-headline text-title-lg text-on-surface">Idli Pack (6 pcs)</h3>
+                  <p class="text-body-sm text-on-surface-variant">Annapoorna Tiffins</p>
+                </div>
+                <div class="text-right tabular-nums">
+                  <span class="text-body-sm text-on-surface-variant line-through block">₹60</span>
+                  <span class="font-headline text-title-lg text-primary">₹30</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-body-sm text-on-surface-variant mt-gutter-sm pt-gutter-sm border-t border-outline-variant">
+                <span>8 left • 0.7 km</span>
+                <span>Pickup by 8:00 PM</span>
+              </div>
+            </div>
+          </div>
+          <div class="px-gutter-md pb-gutter-md">
+            <a href="../06-food-details/FoodDetails.html" class="w-full inline-flex items-center justify-center bg-primary text-on-primary py-2.5 rounded font-label text-label-lg hover:bg-on-primary-container transition-colors">View Details</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Best Discounts & Ending Soon -->
+    <section>
+      <div class="flex items-center justify-between mb-gutter-md">
+        <h2 class="font-headline text-headline-sm text-on-surface">Best Discounts &amp; Ending Soon</h2>
+        <span class="px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">Pickup Closing Soon</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg">
+        <article class="bg-surface border border-outline-variant rounded-lg overflow-hidden shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="relative h-44 bg-surface-container">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDR8yyD8ISMSLO1X9fv125stGNeGasD3iga_GG6ksw36uDkGcGVitJpYyq0Qjgd3T0j_1GtL8Fev7sqlJSfjCuVuCyNgUhNvdQJLDtU4G6a45Oz6Uj4XFgHTQLn2gzS_IcF_t4Qf1SLwDTon8zlLewAKseX0BzDEzwj7rQBzKbBuPaHhVMrGa333y6bRSoJFCiLG23PzSkYOwNHjE71KyWzKQz0U4P2upnpGSWygH0MUBg" alt="Vegetable Puffs" class="w-full h-full object-cover">
+              <span class="absolute top-3 left-3 bg-discount-highlight text-on-discount-highlight px-2.5 py-1 rounded-full font-label text-label-sm">50% OFF</span>
+              <span class="absolute top-3 right-3 bg-warning-container text-on-warning-container px-2.5 py-1 rounded-full font-label text-label-sm">Ending Soon</span>
+            </div>
+            <div class="p-gutter-md">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div>
+                  <h3 class="font-headline text-title-lg text-on-surface">Vegetable Puffs</h3>
+                  <p class="text-body-sm text-on-surface-variant">Oven Fresh Bakers</p>
+                </div>
+                <div class="text-right tabular-nums">
+                  <span class="text-body-sm text-on-surface-variant line-through block">₹40</span>
+                  <span class="font-headline text-title-lg text-primary">₹20</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-body-sm text-on-surface-variant mt-gutter-sm pt-gutter-sm border-t border-outline-variant">
+                <span>10 left • 0.9 km</span>
+                <span>Pickup by 7:45 PM</span>
+              </div>
+            </div>
+          </div>
+          <div class="px-gutter-md pb-gutter-md">
+            <a href="../06-food-details/FoodDetails.html" class="w-full inline-flex items-center justify-center bg-primary text-on-primary py-2.5 rounded font-label text-label-lg hover:bg-on-primary-container transition-colors">View Details</a>
+          </div>
+        </article>
+
+        <article class="bg-surface border border-outline-variant rounded-lg overflow-hidden shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="relative h-44 bg-surface-container">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBdlZq_jiOpoWC5HOcn5suYEqYy7yehpZF2tkmaJAyC52Qjw6HmNmBD78kbNKuugT_YdR-wleK6Znn6YF7dSmUXaJgaWvkLyiMRhl20KKKCHTO76fstD5_poT97prnvtKxbWUKuGcEcomsbSwB9VU4g9B7KnLXyrMQKSu66Aaun4XWGcKWY1_kAWJuob6K4hB4Sn6YELSvH4neuKY_BHIXMUCeWDD5SVft8sWpeI9IkYk9mU_A" alt="Bakery Cake Slice" class="w-full h-full object-cover">
+              <span class="absolute top-3 left-3 bg-discount-highlight text-on-discount-highlight px-2.5 py-1 rounded-full font-label text-label-sm">50% OFF</span>
+            </div>
+            <div class="p-gutter-md">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div>
+                  <h3 class="font-headline text-title-lg text-on-surface">Bakery Cake Slice</h3>
+                  <p class="text-body-sm text-on-surface-variant">Oven Fresh Bakers</p>
+                </div>
+                <div class="text-right tabular-nums">
+                  <span class="text-body-sm text-on-surface-variant line-through block">₹80</span>
+                  <span class="font-headline text-title-lg text-primary">₹40</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-body-sm text-on-surface-variant mt-gutter-sm pt-gutter-sm border-t border-outline-variant">
+                <span>5 left • 0.9 km</span>
+                <span>Pickup by 8:30 PM</span>
+              </div>
+            </div>
+          </div>
+          <div class="px-gutter-md pb-gutter-md">
+            <a href="../06-food-details/FoodDetails.html" class="w-full inline-flex items-center justify-center bg-primary text-on-primary py-2.5 rounded font-label text-label-lg hover:bg-on-primary-container transition-colors">View Details</a>
+          </div>
+        </article>
+
+        <article class="bg-surface border border-outline-variant rounded-lg overflow-hidden shadow-sm flex flex-col justify-between">
+          <div>
+            <div class="relative h-44 bg-surface-container">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrBTvDhMiKItC7_hZz5fFrZrUme6H-X9iz9j8f77rl4hKSFgXWoJ1D7Bktr7cbnIpMbatNT1x-pvPGB_BhmBVAgFJe4zY1HLnc0BDYvDHSf7l8Bv1LUGt4Nd167-fVRC9zIl9ZCH-Xg_eSgWGupqXUcNDZ1wXrEWyVuEaqobS6VmcMmEJRKNe8o7Li1uqXnQN7bYJ0TBTCOSckD5koOXg26iJinx-_kAeJ5SWfwF4G-r9nME5Zy8ep2q5yuUV8jB" alt="Paneer Butter Masala Combo" class="w-full h-full object-cover">
+              <span class="absolute top-3 left-3 bg-discount-highlight text-on-discount-highlight px-2.5 py-1 rounded-full font-label text-label-sm">45% OFF</span>
+            </div>
+            <div class="p-gutter-md">
+              <div class="flex items-start justify-between gap-gutter-sm">
+                <div>
+                  <h3 class="font-headline text-title-lg text-on-surface">Paneer Masala &amp; Naan</h3>
+                  <p class="text-body-sm text-on-surface-variant">Green Leaf Restaurant</p>
+                </div>
+                <div class="text-right tabular-nums">
+                  <span class="text-body-sm text-on-surface-variant line-through block">₹220</span>
+                  <span class="font-headline text-title-lg text-primary">₹120</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-body-sm text-on-surface-variant mt-gutter-sm pt-gutter-sm border-t border-outline-variant">
+                <span>3 left • 1.2 km</span>
+                <span>Pickup by 9:15 PM</span>
+              </div>
+            </div>
+          </div>
+          <div class="px-gutter-md pb-gutter-md">
+            <a href="../06-food-details/FoodDetails.html" class="w-full inline-flex items-center justify-center bg-primary text-on-primary py-2.5 rounded font-label text-label-lg hover:bg-on-primary-container transition-colors">View Details</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Popular Restaurants -->
+    <section>
+      <h2 class="font-headline text-headline-sm text-on-surface mb-gutter-md">Popular Restaurants</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+        <a href="../05-explore-food/ExploreFood.html" class="bg-surface border border-outline-variant rounded-lg p-gutter-md flex items-center gap-gutter-md hover:border-primary transition-colors">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrCWFMX4ZSLDM0UzJWTNr382OfuKHoS4a1t3dpuv0xRxIxKCpgf10yesS3rkC-0T2HkQrJx1jMRp9sS3NSY6B7dQaI9vwGfRo6u1EyVsv7MMobajfE7PQMxHCBg-PSLWESvkmtlURuiZ0nJQHsP5EjK9RnmEp1_E92a4m8RXKO5T64Tw6hyady2nr-TBUzlDB-dU8_NmRP22C6XTwt1r0ikz0Aca5OT5CPz_dVjdPAYWEgdar4k7c5qdN_N9IQ7H" alt="Green Leaf Restaurant" class="w-16 h-16 rounded-md object-cover shrink-0">
+          <div>
+            <h3 class="font-headline text-title-md text-on-surface">Green Leaf Restaurant</h3>
+            <p class="text-body-sm text-on-surface-variant">4.8 ★ • Benz Circle • 1.2 km</p>
+            <span class="text-label-sm text-primary font-label">4 surplus deals active</span>
+          </div>
+        </a>
+        <a href="../05-explore-food/ExploreFood.html" class="bg-surface border border-outline-variant rounded-lg p-gutter-md flex items-center gap-gutter-md hover:border-primary transition-colors">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrA5hslZ5oGdgAXDgGRmTTwlMJFpWKBFLweZ6Qmlxjd3vz4YsHTg7i-xqBKfL2st2BUuHe7TapLuNN335LzTREaZeR7Q1MvOTuPWKR3zuimsQxNfGwYrjRUIsjEhzIUzuSXUiuFx221XNJY_c5yu2F83yByTYlzS4Y0h6H0ZJK1L-xZ5cUI6sutARhzJd_8lZwD7yfUelmVeTVYBajpmfZYMo7V9ttJvko7hKQwMeDqEdugLxwUHw-Rc1Q" alt="Deccan Spice Kitchen" class="w-16 h-16 rounded-md object-cover shrink-0">
+          <div>
+            <h3 class="font-headline text-title-md text-on-surface">Deccan Spice Kitchen</h3>
+            <p class="text-body-sm text-on-surface-variant">4.6 ★ • MG Road • 1.8 km</p>
+            <span class="text-label-sm text-primary font-label">3 surplus deals active</span>
+          </div>
+        </a>
+        <a href="../05-explore-food/ExploreFood.html" class="bg-surface border border-outline-variant rounded-lg p-gutter-md flex items-center gap-gutter-md hover:border-primary transition-colors">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDR8yyD8ISMSLO1X9fv125stGNeGasD3iga_GG6ksw36uDkGcGVitJpYyq0Qjgd3T0j_1GtL8Fev7sqlJSfjCuVuCyNgUhNvdQJLDtU4G6a45Oz6Uj4XFgHTQLn2gzS_IcF_t4Qf1SLwDTon8zlLewAKseX0BzDEzwj7rQBzKbBuPaHhVMrGa333y6bRSoJFCiLG23PzSkYOwNHjE71KyWzKQz0U4P2upnpGSWygH0MUBg" alt="Oven Fresh Bakers" class="w-16 h-16 rounded-md object-cover shrink-0">
+          <div>
+            <h3 class="font-headline text-title-md text-on-surface">Oven Fresh Bakers</h3>
+            <p class="text-body-sm text-on-surface-variant">4.7 ★ • Patamata • 0.9 km</p>
+            <span class="text-label-sm text-primary font-label">5 bakery packs active</span>
+          </div>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Nav -->
+  <nav aria-label="Mobile customer navigation" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface border-t border-outline-variant h-16 grid grid-cols-5">
+    <a href="CustomerHome.html" class="flex flex-col items-center justify-center text-primary">
+      <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">home</span>
+      <span class="text-label-sm font-label">Home</span>
+    </a>
+    <a href="../05-explore-food/ExploreFood.html" class="flex flex-col items-center justify-center text-on-surface-variant">
+      <span class="material-symbols-outlined text-title-lg">search</span>
+      <span class="text-label-sm font-label">Explore</span>
+    </a>
+    <a href="../07-shopping-cart/ShoppingCart.html" class="flex flex-col items-center justify-center text-on-surface-variant">
+      <span class="material-symbols-outlined text-title-lg">shopping_bag</span>
+      <span class="text-label-sm font-label">Cart</span>
+    </a>
+    <a href="../10-my-orders/MyOrders.html" class="flex flex-col items-center justify-center text-on-surface-variant">
+      <span class="material-symbols-outlined text-title-lg">receipt_long</span>
+      <span class="text-label-sm font-label">Orders</span>
+    </a>
+    <a href="../11-customer-profile/CustomerProfile.html" class="flex flex-col items-center justify-center text-on-surface-variant">
+      <span class="material-symbols-outlined text-title-lg">person</span>
+      <span class="text-label-sm font-label">Profile</span>
+    </a>
+  </nav>
+
+
+
+</body></html>

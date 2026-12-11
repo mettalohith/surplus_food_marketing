@@ -1,0 +1,229 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NGO Dashboard — SurplusGuard</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#16834A',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#E6F6EA',
+        'on-primary-container': '#00391C',
+        'secondary': '#36A66A',
+        'on-secondary': '#00210F',
+        'secondary-container': '#C1FFD3',
+        'on-secondary-container': '#00210F',
+        'accent': '#FF9F43',
+        'on-accent': '#2E1500',
+        'donation-highlight': '#E6F6EA',
+        'on-donation-highlight': '#00391C',
+        'discount-highlight': '#FFF1E3',
+        'on-discount-highlight': '#4C2700',
+        'background': '#F8FAF7',
+        'on-background': '#202820',
+        'surface': '#FFFFFF',
+        'on-surface': '#202820',
+        'surface-container-low': '#F6FEF7',
+        'surface-container': '#EBF3EB',
+        'surface-container-high': '#DDE5DD',
+        'on-surface-variant': '#58605B',
+        'secondary-text': '#737B75',
+        'outline': '#A5ADA7',
+        'outline-variant': '#DDE5DD',
+        'success': '#16834A',
+        'on-success': '#FFFFFF',
+        'success-container': '#E6F6EA',
+        'on-success-container': '#00391C',
+        'warning': '#B36300',
+        'on-warning': '#070707',
+        'warning-container': '#FFF1E3',
+        'on-warning-container': '#4C2700',
+        'error': '#DC2626',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#410002',
+        'info': '#0053DB',
+        'on-info': '#FFFFFF',
+        'info-container': '#EEF0FF',
+        'on-info-container': '#00174B',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Poppins"', 'sans-serif'],
+        'headline': ['"Poppins"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-sm': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500&amp;family=Poppins:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body min-h-[1024px] flex flex-col lg:flex-row" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <aside class="hidden lg:flex lg:w-64 shrink-0 bg-surface border-r border-outline-variant min-h-[1024px] flex-col justify-between p-gutter-md" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <div class="flex flex-col gap-gutter-lg">
+      <a href="NgoDashboard.html" class="flex items-center gap-gutter-sm px-gutter-sm">
+        <span class="w-9 h-9 rounded bg-primary text-on-primary flex items-center justify-center"><span class="material-symbols-outlined text-title-lg" aria-hidden="true">eco</span></span>
+        <div>
+          <span class="font-headline text-title-md text-on-surface block leading-none">SurplusGuard</span>
+          <span class="text-label-sm text-primary font-label">NGO &amp; Shelter Portal</span>
+        </div>
+      </a>
+      <nav aria-label="NGO navigation" class="flex flex-col gap-gutter-xs">
+        <a href="NgoDashboard.html" class="flex items-center gap-gutter-sm px-gutter-sm py-2.5 rounded bg-primary-container text-on-primary-container font-label text-label-md"><span class="material-symbols-outlined text-title-md" aria-hidden="true">dashboard</span><span>Dashboard</span></a>
+        <a href="../19-find-free-food/FindFreeFood.html" class="flex items-center gap-gutter-sm px-gutter-sm py-2.5 rounded text-on-surface-variant hover:bg-surface-container font-label text-label-md"><span class="material-symbols-outlined text-title-md" aria-hidden="true">volunteer_activism</span><span>Find Free Food</span></a>
+        <a href="../21-donation-request-tracking/DonationRequestTracking.html" class="flex items-center gap-gutter-sm px-gutter-sm py-2.5 rounded text-on-surface-variant hover:bg-surface-container font-label text-label-md"><span class="material-symbols-outlined text-title-md" aria-hidden="true">pending_actions</span><span>Donation Requests</span></a>
+        <a href="../21-donation-request-tracking/DonationRequestTracking.html#accepted" class="flex items-center gap-gutter-sm px-gutter-sm py-2.5 rounded text-on-surface-variant hover:bg-surface-container font-label text-label-md"><span class="material-symbols-outlined text-title-md" aria-hidden="true">check_circle</span><span>Accepted Donations</span></a>
+        <a href="../22-pickup-confirmation/PickupConfirmation.html" class="flex items-center gap-gutter-sm px-gutter-sm py-2.5 rounded text-on-surface-variant hover:bg-surface-container font-label text-label-md"><span class="material-symbols-outlined text-title-md" aria-hidden="true">qr_code_scanner</span><span>Pickup Schedule</span></a>
+        <a href="../23-ngo-profile/NgoProfile.html#history" class="flex items-center gap-gutter-sm px-gutter-sm py-2.5 rounded text-on-surface-variant hover:bg-surface-container font-label text-label-md"><span class="material-symbols-outlined text-title-md" aria-hidden="true">history</span><span>Donation History</span></a>
+        <a href="../23-ngo-profile/NgoProfile.html" class="flex items-center gap-gutter-sm px-gutter-sm py-2.5 rounded text-on-surface-variant hover:bg-surface-container font-label text-label-md"><span class="material-symbols-outlined text-title-md" aria-hidden="true">corporate_fare</span><span>Organization Profile</span></a>
+      </nav>
+    </div>
+    <div class="pt-gutter-md border-t border-outline-variant flex items-center justify-between">
+      <div>
+        <p class="font-title text-title-sm text-on-surface">Hope Foundation</p>
+        <p class="text-body-sm text-primary">Verified NGO</p>
+      </div>
+      <a href="../02-login/Login.html" aria-label="Sign out" class="text-on-surface-variant hover:text-error"><span class="material-symbols-outlined">logout</span></a>
+    </div>
+  </aside>
+
+  <div class="flex-1 flex flex-col min-w-0">
+    <header class="bg-surface border-b border-outline-variant h-16 px-gutter-md lg:px-gutter-lg flex items-center justify-between">
+      <h1 class="font-headline text-title-lg text-on-surface">NGO Dashboard</h1>
+      <a href="../19-find-free-food/FindFreeFood.html" class="bg-primary text-on-primary px-gutter-md py-2 rounded font-label text-label-md hover:bg-on-primary-container">Find Free Food</a>
+    </header>
+
+    <main class="flex-1 p-gutter-md lg:p-gutter-lg max-w-7xl w-full mx-auto flex flex-col gap-gutter-lg">
+      <!-- KPI Cards -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
+        <article class="bg-donation-highlight border border-primary rounded-lg p-gutter-md shadow-sm">
+          <span class="text-body-sm text-on-donation-highlight">Available Nearby Donations</span>
+          <p class="font-headline text-headline-md text-on-donation-highlight mt-gutter-xs tabular-nums">6</p>
+          <span class="text-label-sm text-on-donation-highlight font-label">140+ meals ready today</span>
+        </article>
+        <article class="bg-surface border border-outline-variant rounded-lg p-gutter-md shadow-sm">
+          <span class="text-body-sm text-on-surface-variant">Pending Requests</span>
+          <p class="font-headline text-headline-md text-on-surface mt-gutter-xs tabular-nums">2</p>
+          <span class="text-label-sm text-on-warning-container font-label">Awaiting restaurant approval</span>
+        </article>
+        <article class="bg-surface border border-outline-variant rounded-lg p-gutter-md shadow-sm">
+          <span class="text-body-sm text-on-surface-variant">Accepted Donations</span>
+          <p class="font-headline text-headline-md text-on-surface mt-gutter-xs tabular-nums">1</p>
+          <span class="text-label-sm text-primary font-label">Pickup today at 7:15 PM</span>
+        </article>
+        <article class="bg-surface border border-outline-variant rounded-lg p-gutter-md shadow-sm">
+          <span class="text-body-sm text-on-surface-variant">Completed Collections</span>
+          <p class="font-headline text-headline-md text-on-surface mt-gutter-xs tabular-nums">42</p>
+          <span class="text-label-sm text-on-surface-variant">1,280 beneficiaries served</span>
+        </article>
+      </section>
+
+      <!-- Recent Donation Opportunities & Upcoming Pickups -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
+        <section class="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-title-lg text-on-surface">Recent Donation Opportunities</h2>
+            <a href="../19-find-free-food/FindFreeFood.html" class="font-label text-label-md text-primary hover:underline">Browse all</a>
+          </div>
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="p-gutter-md rounded-lg bg-donation-highlight border border-outline-variant flex items-center justify-between gap-gutter-sm">
+              <div>
+                <h3 class="font-headline text-title-md text-on-donation-highlight">Free Rice &amp; Dal Meals (45 meals)</h3>
+                <p class="text-body-sm text-on-donation-highlight">Green Leaf Restaurant • 1.2 km • By 7:30 PM</p>
+              </div>
+              <a href="../20-donation-details/DonationDetails.html" class="px-gutter-md py-2 rounded bg-primary text-on-primary font-label text-label-sm shrink-0">Request</a>
+            </div>
+            <div class="p-gutter-md rounded-lg bg-donation-highlight border border-outline-variant flex items-center justify-between gap-gutter-sm">
+              <div>
+                <h3 class="font-headline text-title-md text-on-donation-highlight">Idli &amp; Sambar Packs (30 packs)</h3>
+                <p class="text-body-sm text-on-donation-highlight">Annapoorna Canteen • 0.8 km • By 8:30 PM</p>
+              </div>
+              <a href="../20-donation-details/DonationDetails.html" class="px-gutter-md py-2 rounded bg-primary text-on-primary font-label text-label-sm shrink-0">Request</a>
+            </div>
+          </div>
+        </section>
+
+        <section class="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline text-title-lg text-on-surface">Upcoming Pickups</h2>
+            <a href="../22-pickup-confirmation/PickupConfirmation.html" class="font-label text-label-md text-primary hover:underline">View Pass</a>
+          </div>
+          <div class="p-gutter-md rounded-lg border border-primary bg-surface-container-low flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-mono-md font-semibold text-on-surface">#DON-2094</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-info-container text-on-info-container font-label text-label-sm">Ready for Pickup</span>
+            </div>
+            <p class="font-title text-title-md text-on-surface">Green Leaf Restaurant — 30 Free Rice Meals</p>
+            <p class="text-body-sm text-on-surface-variant">Benz Circle, Vijayawada • Pickup by 7:30 PM • OTP: <strong class="font-mono text-primary">7310</strong></p>
+            <a href="../22-pickup-confirmation/PickupConfirmation.html" class="self-start px-gutter-md py-2 rounded bg-primary text-on-primary font-label text-label-sm">Open Pickup QR &amp; Confirm</a>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+
+
+</body></html>

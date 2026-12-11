@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment variables (never commit secrets)
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Build outputs
+dist/
+build/
+**/dist/
+**/build/
+
+# Local uploads & logs
+uploads/
+**/uploads/
+logs/
+*.log
+coverage/
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
