@@ -9,6 +9,8 @@
     "dev": "nodemon server.js",
     "seed": "node scripts/seed.js",
     "seed:kb": "node scripts/seedKnowledgeBase.js",
+    "seed:demo": "node seed/seedDemoData.js",
+    "seed:demo:clean": "node seed/cleanDemoData.js",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand"
   },
   "keywords": [

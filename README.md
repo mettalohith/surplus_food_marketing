@@ -43,7 +43,8 @@ VITE_API_URL=http://localhost:5000/api
 ```powershell
 cd surplusguard-backend
 npm install
-npm run seed                  # Seeds Vijayawada users, restaurants, NGOs, and food listings
+npm run seed:demo             # Idempotently seeds realistic Vijayawada demo dataset (16 restaurants, 68 listings, orders, donations, reviews)
+npm run seed:demo:clean       # Safely removes ONLY demo records (isDemo: true), preserving real users
 npm run seed:kb               # Optional (requires GEMINI_API_KEY or OPENAI_API_KEY): seeds FSSAI & platform RAG docs
 npm run dev                   # Starts backend on http://localhost:5000
 ```
@@ -82,3 +83,23 @@ npm run dev                   # Starts React + Vite frontend on http://localhost
   - **Smart Pickup Slots**: `/api/pickup-slots` (`GET /restaurant/:restaurantId`, `GET /my-slots`, `POST /`, `PATCH /:id`, `DELETE /:id`)
   - **Reservation Waitlist**: `/api/waitlist` (`POST /`, `GET /my-waitlist`, `POST /:id/claim`, `DELETE /:id`)
   - **Live Donation Tracking**: `PATCH /api/donations/:id/tracking`
+
+---
+
+## Demo Login Credentials (Development Only)
+
+All demo accounts created by `npm run seed:demo` share the development-only password **`DemoPass@123`**. Sign in at **`http://localhost:5173/login`** (never expose or enable demo login shortcuts in production).
+
+| Role | Demo Email | Password | Portal Redirect |
+| --- | --- | --- | --- |
+| **Customer** | `demo.customer1@surplusguard.in` *(through `demo.customer10@surplusguard.in`)* | `DemoPass@123` | `/customer/dashboard` |
+| **Restaurant** *(Verified)* | `demo.rest1@surplusguard.in` *(Spice Garden Restaurant, through `demo.rest15@surplusguard.in`)* | `DemoPass@123` | `/restaurant/dashboard` |
+| **Restaurant** *(Pending)* | `demo.rest16@surplusguard.in` *(NTR Colony Tiffins)* | `DemoPass@123` | `/restaurant/dashboard` |
+| **NGO** *(Verified)* | `demo.ngo1@surplusguard.in` *(Helping Hands Foundation, through `demo.ngo5@surplusguard.in`)* | `DemoPass@123` | `/ngo/dashboard` |
+| **NGO** *(Pending)* | `demo.ngo6@surplusguard.in` *(Navajeevan Care Shelter)* | `DemoPass@123` | `/ngo/dashboard` |
+| **Admin** | `demo.admin@surplusguard.in` | `DemoPass@123` | `/admin/dashboard` |
+
+### Switching Roles
+1. Click **Logout** in the top navigation bar (Customer layout) or left sidebar (Restaurant / NGO / Admin portal).
+2. Return to `/login` and sign in with another demo account from the table above.
+3. To remove all seeded demo data without affecting real users, run `npm run seed:demo:clean` in `surplusguard-backend`.

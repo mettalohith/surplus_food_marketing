@@ -106,6 +106,11 @@ const restaurantSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   {
     timestamps: true,

@@ -32,6 +32,11 @@ const reviewSchema = new mongoose.Schema(
       maxlength: [1000, 'Comment cannot exceed 1000 characters'],
       default: '',
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   {
     timestamps: { createdAt: true, updatedAt: false },

@@ -100,6 +100,11 @@ const orderSchema = new mongoose.Schema(
     completedAt: {
       type: Date,
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   {
     timestamps: true,

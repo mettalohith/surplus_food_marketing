@@ -57,6 +57,11 @@ const complaintSchema = new mongoose.Schema(
     resolvedAt: {
       type: Date,
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   {
     timestamps: true,

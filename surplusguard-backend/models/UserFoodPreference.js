@@ -34,6 +34,11 @@ const userFoodPreferenceSchema = new mongoose.Schema(
       enum: ['en', 'te', 'hi'],
       default: 'en',
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   { timestamps: true }
 );

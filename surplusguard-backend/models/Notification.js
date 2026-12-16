@@ -54,6 +54,11 @@ const notificationSchema = new mongoose.Schema(
       default: false,
       index: true,
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   {
     timestamps: { createdAt: true, updatedAt: false },

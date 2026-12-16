@@ -212,6 +212,11 @@ const foodListingSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   {
     timestamps: true,

@@ -127,6 +127,11 @@ const userSchema = new mongoose.Schema(
       type: Date,
       select: false,
     },
+    isDemo: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   {
     timestamps: true,

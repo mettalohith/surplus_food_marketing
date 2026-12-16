@@ -15,7 +15,7 @@ export const setUnauthorizedHandler = (handler) => {
  */
 export const resolveAssetUrl = (pathOrUrl, fallback = '') => {
   if (!pathOrUrl) return fallback;
-  if (/^https?:\/\//i.test(pathOrUrl) || pathOrUrl.startsWith('data:')) {
+  if (/^https?:\/\//i.test(pathOrUrl) || pathOrUrl.startsWith('data:') || pathOrUrl.startsWith('/demo-food/')) {
     return pathOrUrl;
   }
   if (pathOrUrl.startsWith('/')) {
