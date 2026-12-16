@@ -3,12 +3,15 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useToast } from '../../context/ToastContext';
+import { useLanguage } from '../../context/LanguageContext';
 import CustomerLayout from '../../layouts/CustomerLayout';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorBanner from '../../components/ErrorBanner';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import foodService from '../../services/foodService';
 import reviewService from '../../services/reviewService';
+import aiService from '../../services/aiService';
+import marketplacePlusService from '../../services/marketplacePlusService';
 import { extractErrorMessage, resolveAssetUrl } from '../../services/api';
 import {
   FALLBACK_FOOD_IMAGE,
@@ -23,6 +26,7 @@ export const FoodDetailsPage = () => {
   const { user, isAuthenticated } = useAuth();
   const { addItem, replaceCartWithItem } = useCart();
   const { showToast } = useToast();
+  const { language } = useLanguage();
 
   const [listing, setListing] = useState(null);
   const [reviews, setReviews] = useState([]);
@@ -31,6 +35,13 @@ export const FoodDetailsPage = () => {
   const [error, setError] = useState('');
   const [conflictDialog, setConflictDialog] = useState(false);
   const [buyAfterReplace, setBuyAfterReplace] = useState(false);
+
+  // Smart Translation, Group Ordering, Waitlist
+  const [translated, setTranslated] = useState(null);
+  const [showOriginal, setShowOriginal] = useState(false);
+  const [translating, setTranslating] = useState(false);
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const [joiningWaitlist, setJoiningWaitlist] = useState(false);
 
   const loadDetails = useCallback(async () => {
     setLoading(true);
@@ -57,6 +68,64 @@ export const FoodDetailsPage = () => {
   useEffect(() => {
     loadDetails();
   }, [loadDetails]);
+
+  const handleTranslate = async () => {
+    if (!listing) return;
+    const targetLang = language === 'en' ? 'te' : language;
+    setTranslating(true);
+    try {
+      const res = await aiService.translate({
+        foodName: listing.foodName,
+        description: listing.description,
+        targetLanguage: targetLang,
+      });
+      setTranslated(res.data);
+      setShowOriginal(false);
+    } catch (err) {
+      showToast(extractErrorMessage(err, 'Translation unavailable.'), 'error');
+    } finally {
+      setTranslating(false);
+    }
+  };
+
+  const handleStartGroupOrder = async () => {
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+    setCreatingGroup(true);
+    try {
+      const res = await marketplacePlusService.createGroupOrder({
+        foodListingId: listing._id,
+        quantity: qty,
+      });
+      showToast('Community group order started!', 'success');
+      navigate(`/group-orders/${res.data?.groupOrder?.groupCode}`);
+    } catch (err) {
+      showToast(extractErrorMessage(err, 'Unable to start group order.'), 'error');
+    } finally {
+      setCreatingGroup(false);
+    }
+  };
+
+  const handleJoinWaitlist = async () => {
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+    setJoiningWaitlist(true);
+    try {
+      await marketplacePlusService.joinWaitlist({
+        foodListingId: listing._id,
+        requestedQuantity: qty,
+      });
+      showToast('Added to reservation waitlist! We will notify you if stock opens up.', 'success');
+    } catch (err) {
+      showToast(extractErrorMessage(err, 'Could not join waitlist.'), 'error');
+    } finally {
+      setJoiningWaitlist(false);
+    }
+  };
 
   const handleAdd = (goCheckout = false) => {
     if (!listing) return;
@@ -169,12 +238,41 @@ export const FoodDetailsPage = () => {
               </div>
 
               <div>
-                <h1 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface">
-                  {listing.foodName}
-                </h1>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h1 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-on-surface">
+                    {translated && !showOriginal ? translated.foodName : listing.foodName}
+                  </h1>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={translating}
+                      onClick={handleTranslate}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-outline-variant text-label-sm font-label hover:bg-surface-container"
+                    >
+                      <span className="material-symbols-outlined text-title-sm">translate</span>
+                      {translating
+                        ? 'Translating...'
+                        : `Translate (${language === 'en' ? 'TE' : language.toUpperCase()})`}
+                    </button>
+                    {translated && (
+                      <button
+                        type="button"
+                        onClick={() => setShowOriginal((v) => !v)}
+                        className="text-label-sm font-label text-primary hover:underline"
+                      >
+                        {showOriginal ? 'Show Translation' : 'View Original'}
+                      </button>
+                    )}
+                  </div>
+                </div>
                 <p className="text-body-md text-on-surface-variant">
                   Prepared by <strong className="text-on-surface">{restaurant.restaurantName}</strong>
                 </p>
+                {listing.isMysteryBox && (
+                  <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-discount-highlight text-on-discount-highlight font-label text-label-sm">
+                    Surprise Food Box • Estimated contents: {listing.estimatedContents?.join(', ') || 'Assorted daily surplus'}
+                  </span>
+                )}
               </div>
 
               <div className="flex items-baseline gap-gutter-md tabular-nums">
@@ -193,7 +291,9 @@ export const FoodDetailsPage = () => {
                 )}
               </div>
 
-              <p className="text-body-md text-on-surface-variant">{listing.description}</p>
+              <p className="text-body-md text-on-surface-variant">
+                {translated && !showOriginal ? translated.description : listing.description}
+              </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm pt-gutter-sm border-t border-outline-variant text-body-sm">
                 <div className="bg-surface-container-low p-gutter-sm rounded">
@@ -240,55 +340,81 @@ export const FoodDetailsPage = () => {
               </div>
 
               {listing.listingType === 'discounted' && listing.quantityAvailable > 0 ? (
-                <div className="flex flex-wrap items-center gap-gutter-md pt-gutter-sm">
-                  <div className="inline-flex items-center border border-outline-variant rounded">
+                <div className="flex flex-col gap-gutter-sm pt-gutter-sm">
+                  <div className="flex flex-wrap items-center gap-gutter-md">
+                    <div className="inline-flex items-center border border-outline-variant rounded">
+                      <button
+                        type="button"
+                        onClick={() => setQty((q) => Math.max(1, q - 1))}
+                        className="w-10 h-10 flex items-center justify-center text-on-surface hover:bg-surface-container"
+                        aria-label="Decrease quantity"
+                      >
+                        −
+                      </button>
+                      <span className="w-10 text-center font-label text-label-lg tabular-nums">
+                        {qty}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setQty((q) => Math.min(listing.quantityAvailable, q + 1))
+                        }
+                        className="w-10 h-10 flex items-center justify-center text-on-surface hover:bg-surface-container"
+                        aria-label="Increase quantity"
+                      >
+                        +
+                      </button>
+                    </div>
+
                     <button
                       type="button"
-                      onClick={() => setQty((q) => Math.max(1, q - 1))}
-                      className="w-10 h-10 flex items-center justify-center text-on-surface hover:bg-surface-container"
-                      aria-label="Decrease quantity"
+                      onClick={() => handleAdd(false)}
+                      className="flex-1 inline-flex items-center justify-center gap-gutter-sm border border-primary text-primary py-3 px-gutter-md rounded font-label text-label-lg hover:bg-primary-container transition-colors"
                     >
-                      −
+                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                        add_shopping_cart
+                      </span>
+                      <span>Add to Cart</span>
                     </button>
-                    <span className="w-10 text-center font-label text-label-lg tabular-nums">
-                      {qty}
-                    </span>
+
                     <button
                       type="button"
-                      onClick={() =>
-                        setQty((q) => Math.min(listing.quantityAvailable, q + 1))
-                      }
-                      className="w-10 h-10 flex items-center justify-center text-on-surface hover:bg-surface-container"
-                      aria-label="Increase quantity"
+                      onClick={() => handleAdd(true)}
+                      className="flex-1 inline-flex items-center justify-center bg-primary text-on-primary py-3 px-gutter-md rounded font-label text-label-lg hover:bg-on-primary-container transition-colors"
                     >
-                      +
+                      Buy Now
                     </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleAdd(false)}
-                    className="flex-1 inline-flex items-center justify-center gap-gutter-sm border border-primary text-primary py-3 px-gutter-md rounded font-label text-label-lg hover:bg-primary-container transition-colors"
-                  >
-                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                      add_shopping_cart
-                    </span>
-                    <span>Add to Cart</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleAdd(true)}
-                    className="flex-1 inline-flex items-center justify-center bg-primary text-on-primary py-3 px-gutter-md rounded font-label text-label-lg hover:bg-on-primary-container transition-colors"
-                  >
-                    Buy Now
-                  </button>
+                  {(!isAuthenticated || user?.role === 'customer') && (
+                    <button
+                      type="button"
+                      disabled={creatingGroup}
+                      onClick={handleStartGroupOrder}
+                      className="w-full inline-flex items-center justify-center gap-2 border border-outline-variant py-2.5 rounded font-label text-label-md text-on-surface hover:bg-surface-container"
+                    >
+                      <span className="material-symbols-outlined text-title-md text-primary">groups</span>
+                      {creatingGroup ? 'Creating Group Order...' : 'Start Community Group Order'}
+                    </button>
+                  )}
                 </div>
               ) : (
-                <div className="p-gutter-sm rounded bg-surface-container text-body-sm font-medium text-on-surface-variant">
-                  {listing.listingType === 'donation'
-                    ? 'This listing is reserved for verified NGO donations.'
-                    : 'Currently unavailable for ordering.'}
+                <div className="p-gutter-sm rounded bg-surface-container text-body-sm font-medium text-on-surface-variant flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    {listing.listingType === 'donation'
+                      ? 'This listing is reserved for verified NGO donations.'
+                      : 'Currently fully reserved or unavailable for immediate ordering.'}
+                  </span>
+                  {listing.listingType === 'discounted' && (!isAuthenticated || user?.role === 'customer') && (
+                    <button
+                      type="button"
+                      disabled={joiningWaitlist}
+                      onClick={handleJoinWaitlist}
+                      className="px-gutter-md py-2 rounded bg-primary text-on-primary font-label text-label-sm"
+                    >
+                      {joiningWaitlist ? 'Joining...' : 'Join Reservation Waitlist'}
+                    </button>
+                  )}
                 </div>
               )}
             </div>

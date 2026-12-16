@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import donationService from '../../services/donationService';
+import marketplacePlusService from '../../services/marketplacePlusService';
+import { useToast } from '../../context/ToastContext';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorBanner from '../../components/ErrorBanner';
 import EmptyState from '../../components/EmptyState';
@@ -10,7 +12,11 @@ import { formatDateTime } from '../../utils/formatters';
 
 export const PickupConfirmationPage = () => {
   const { id } = useParams();
+  const { showToast } = useToast();
   const [donation, setDonation] = useState(null);
+  const [travelEstimate, setTravelEstimate] = useState(null);
+  const [sharingLocation, setSharingLocation] = useState(false);
+  const [updatingTracking, setUpdatingTracking] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -39,10 +45,70 @@ export const PickupConfirmationPage = () => {
       }
     };
     loadPass();
-    return () => {
+    const handleTrackingUpdate = async (nextStatus) => {
+    if (!donation) return;
+    setUpdatingTracking(true);
+    try {
+      let coordsPayload = null;
+      if (sharingLocation && navigator.geolocation) {
+        coordsPayload = await new Promise((resolve) => {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => resolve([pos.coords.longitude, pos.coords.latitude]),
+            () => resolve(null),
+            { timeout: 5000 }
+          );
+        });
+      }
+
+      const res = await marketplacePlusService.updateDonationTracking(donation._id, {
+        trackingStatus: nextStatus,
+        sharingConsent: sharingLocation && Boolean(coordsPayload),
+        coordinates: coordsPayload,
+      });
+      setDonation(res.data?.donationRequest);
+      if (res.data?.travelEstimate) setTravelEstimate(res.data.travelEstimate);
+      showToast(`Collection status updated to "${nextStatus.replace('_', ' ')}".`, 'success');
+    } catch (err) {
+      showToast(extractErrorMessage(err, 'Failed to update collection tracking.'), 'error');
+    } finally {
+      setUpdatingTracking(false);
+    }
+  };
+
+  return () => {
       active = false;
     };
   }, [id]);
+
+  const handleTrackingUpdate = async (nextStatus) => {
+    if (!donation) return;
+    setUpdatingTracking(true);
+    try {
+      let coordsPayload = null;
+      if (sharingLocation && navigator.geolocation) {
+        coordsPayload = await new Promise((resolve) => {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => resolve([pos.coords.longitude, pos.coords.latitude]),
+            () => resolve(null),
+            { timeout: 5000 }
+          );
+        });
+      }
+
+      const res = await marketplacePlusService.updateDonationTracking(donation._id, {
+        trackingStatus: nextStatus,
+        sharingConsent: sharingLocation && Boolean(coordsPayload),
+        coordinates: coordsPayload,
+      });
+      setDonation(res.data?.donationRequest);
+      if (res.data?.travelEstimate) setTravelEstimate(res.data.travelEstimate);
+      showToast(`Collection status updated to "${nextStatus.replace('_', ' ')}".`, 'success');
+    } catch (err) {
+      showToast(extractErrorMessage(err, 'Failed to update collection tracking.'), 'error');
+    } finally {
+      setUpdatingTracking(false);
+    }
+  };
 
   return (
     <div className="bg-background text-on-background font-body min-h-screen flex flex-col">
@@ -141,6 +207,66 @@ export const PickupConfirmationPage = () => {
                 </div>
               )}
             </div>
+
+            {/* Live Donation Collection Tracking */}
+            {['accepted', 'ready_for_pickup'].includes(donation.status) && (
+              <div className="w-full text-left bg-surface-container-low border border-outline-variant rounded-lg p-gutter-md flex flex-col gap-gutter-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-headline text-title-md text-on-surface">
+                    Live Collection Tracking
+                  </h3>
+                  <span className="px-2.5 py-0.5 rounded-full bg-info-container text-on-info-container font-label text-label-sm capitalize">
+                    {donation.trackingStatus?.replace(/_/g, ' ') || 'awaiting ready'}
+                  </span>
+                </div>
+
+                {travelEstimate && (
+                  <p className="text-body-sm text-primary font-medium">
+                    Estimated distance: {travelEstimate.distanceKm} km (~
+                    {travelEstimate.estimatedMinutes} mins)
+                  </p>
+                )}
+
+                <label className="inline-flex items-center gap-2 text-body-sm text-on-surface-variant cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={sharingLocation}
+                    onChange={(e) => setSharingLocation(e.target.checked)}
+                    className="rounded text-primary focus:ring-primary"
+                  />
+                  <span>Share current NGO pickup location (one-time permission-based update)</span>
+                </label>
+
+                <div className="flex flex-wrap gap-gutter-sm">
+                  <button
+                    type="button"
+                    disabled={updatingTracking}
+                    onClick={() => handleTrackingUpdate('en_route')}
+                    className="px-gutter-md py-2 rounded bg-primary text-on-primary font-label text-label-sm hover:bg-on-primary-container disabled:opacity-50"
+                  >
+                    Mark En Route
+                  </button>
+                  <button
+                    type="button"
+                    disabled={updatingTracking}
+                    onClick={() => handleTrackingUpdate('arrived')}
+                    className="px-gutter-md py-2 rounded border border-primary text-primary font-label text-label-sm hover:bg-primary-container disabled:opacity-50"
+                  >
+                    Mark Arrived at Restaurant
+                  </button>
+                  {Array.isArray(donation.restaurantId?.location?.coordinates) && (
+                    <a
+                      href={`https://www.openstreetmap.org/?mlat=${donation.restaurantId.location.coordinates[1]}&mlon=${donation.restaurantId.location.coordinates[0]}#map=16/${donation.restaurantId.location.coordinates[1]}/${donation.restaurantId.location.coordinates[0]}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-gutter-md py-2 rounded border border-outline-variant text-on-surface font-label text-label-sm hover:bg-surface-container"
+                    >
+                      View Pickup Map ↗
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
 
             <Link
               to="/ngo/dashboard"

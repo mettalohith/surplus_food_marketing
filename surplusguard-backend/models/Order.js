@@ -70,6 +70,10 @@ const orderSchema = new mongoose.Schema(
     pickupTime: {
       type: Date,
     },
+    pickupSlotId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'PickupSlot',
+    },
     pickupCode: {
       type: String,
       required: true,

@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import foodService from '../../services/foodService';
 import donationService from '../../services/donationService';
+import marketplacePlusService from '../../services/marketplacePlusService';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorBanner from '../../components/ErrorBanner';
 import { extractErrorMessage, resolveAssetUrl } from '../../services/api';
@@ -20,6 +21,8 @@ export const DonationDetailsPage = () => {
   const { showToast } = useToast();
 
   const [listing, setListing] = useState(null);
+  const [slots, setSlots] = useState([]);
+  const [selectedSlotId, setSelectedSlotId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -48,6 +51,15 @@ export const DonationDetailsPage = () => {
           requestedQuantity: defaultQty,
           numberOfBeneficiaries: defaultQty,
         }));
+        if (item.restaurantId?._id) {
+          marketplacePlusService
+            .getRestaurantPickupSlots(item.restaurantId._id)
+            .then((sRes) => {
+              const available = (sRes.data?.slots || []).filter((s) => s.bookedCount < s.maxCapacity);
+              setSlots(available);
+            })
+            .catch(() => {});
+        }
       }
     } catch (err) {
       setError(extractErrorMessage(err, 'Unable to load donation listing details.'));
@@ -74,6 +86,7 @@ export const DonationDetailsPage = () => {
         requestedPickupTime: form.requestedPickupTime
           ? new Date(form.requestedPickupTime).toISOString()
           : undefined,
+        ...(selectedSlotId ? { pickupSlotId: selectedSlotId } : {}),
         contactPerson: form.contactPerson,
         contactPhone: form.contactPhone,
         specialInstructions: form.specialInstructions,
@@ -171,8 +184,13 @@ export const DonationDetailsPage = () => {
               className="lg:col-span-5 bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md shadow-sm"
             >
               <h2 className="font-headline text-title-lg text-on-surface">
-                Request This Donation
+                Request This Donation (Split Allocation Supported)
               </h2>
+              <p className="text-body-sm text-on-surface-variant">
+                Available: <strong>{listing.quantityAvailable}</strong> {listing.quantityUnit} •
+                Already reserved by NGOs: <strong>{listing.quantityReserved || 0}</strong> •
+                Collected: <strong>{listing.quantityCompleted || 0}</strong>
+              </p>
 
               <ErrorBanner message={error} />
 
@@ -227,6 +245,26 @@ export const DonationDetailsPage = () => {
                   <option value="flexible">Flexible</option>
                 </select>
               </label>
+
+              {slots.length > 0 && (
+                <label className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-md text-on-surface">
+                    Smart Pickup Slot (Optional)
+                  </span>
+                  <select
+                    value={selectedSlotId}
+                    onChange={(e) => setSelectedSlotId(e.target.value)}
+                    className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md focus:border-primary focus:ring-primary"
+                  >
+                    <option value="">Flexible Pickup Window</option>
+                    {slots.map((s) => (
+                      <option key={s._id} value={s._id}>
+                        {s.slotLabel} ({s.maxCapacity - s.bookedCount} capacity left)
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
 
               <label className="flex flex-col gap-gutter-xs">
                 <span className="font-label text-label-md text-on-surface">

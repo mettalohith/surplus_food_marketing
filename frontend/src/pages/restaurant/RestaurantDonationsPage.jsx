@@ -144,6 +144,11 @@ export const RestaurantDonationsPage = () => {
                   <span className="px-2.5 py-0.5 rounded-full bg-surface-container font-label text-label-sm capitalize">
                     {req.status.replace(/_/g, ' ')}
                   </span>
+                  {req.trackingStatus && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-info-container text-on-info-container font-label text-label-sm capitalize">
+                      Collection: {req.trackingStatus.replace(/_/g, ' ')}
+                    </span>
+                  )}
                 </div>
 
                 <p className="text-body-md text-on-surface-variant">

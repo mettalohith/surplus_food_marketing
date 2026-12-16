@@ -2,12 +2,15 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { ToastProvider } from './context/ToastContext';
+import { LanguageProvider } from './context/LanguageContext';
 import ProtectedRoute from './components/ProtectedRoute';
+import SurplusGuardAIChatbot from './components/SurplusGuardAIChatbot';
 
 // Public & Auth Pages
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
+import FoodSafetyAdvisorPage from './pages/FoodSafetyAdvisorPage';
 
 // Customer Pages
 import CustomerHomePage from './pages/customer/CustomerHomePage';
@@ -18,6 +21,7 @@ import CheckoutPage from './pages/customer/CheckoutPage';
 import OrderConfirmationPage from './pages/customer/OrderConfirmationPage';
 import MyOrdersPage from './pages/customer/MyOrdersPage';
 import CustomerProfilePage from './pages/customer/CustomerProfilePage';
+import GroupOrdersPage from './pages/customer/GroupOrdersPage';
 
 // Restaurant Pages
 import RestaurantDashboardPage from './pages/restaurant/RestaurantDashboardPage';
@@ -43,21 +47,24 @@ import ListingManagementPage from './pages/admin/ListingManagementPage';
 import AdminTransactionsPage from './pages/admin/AdminTransactionsPage';
 import ComplaintManagementPage from './pages/admin/ComplaintManagementPage';
 import PlatformAnalyticsPage from './pages/admin/PlatformAnalyticsPage';
+import KnowledgeBasePage from './pages/admin/KnowledgeBasePage';
 
 export function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
-        <AuthProvider>
-          <CartProvider>
-            <Routes>
-              {/* Public Routes */}
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
-              <Route path="/explore" element={<ExploreFoodPage />} />
-              <Route path="/food/:id" element={<FoodDetailsPage />} />
-              <Route path="/cart" element={<ShoppingCartPage />} />
+        <LanguageProvider>
+          <AuthProvider>
+            <CartProvider>
+              <Routes>
+                {/* Public Routes */}
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route path="/explore" element={<ExploreFoodPage />} />
+                <Route path="/food/:id" element={<FoodDetailsPage />} />
+                <Route path="/cart" element={<ShoppingCartPage />} />
+                <Route path="/food-safety-advisor" element={<FoodSafetyAdvisorPage />} />
 
               {/* Customer Protected Routes */}
               <Route
@@ -92,14 +99,30 @@ export function App() {
                   </ProtectedRoute>
                 }
               />
-              <Route
-                path="/customer/profile"
-                element={
-                  <ProtectedRoute allowedRoles={['customer']}>
-                    <CustomerProfilePage />
-                  </ProtectedRoute>
-                }
-              />
+                <Route
+                  path="/customer/profile"
+                  element={
+                    <ProtectedRoute allowedRoles={['customer']}>
+                      <CustomerProfilePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/customer/group-orders"
+                  element={
+                    <ProtectedRoute allowedRoles={['customer']}>
+                      <GroupOrdersPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/group-orders/:groupCode"
+                  element={
+                    <ProtectedRoute allowedRoles={['customer']}>
+                      <GroupOrdersPage />
+                    </ProtectedRoute>
+                  }
+                />
 
               {/* Restaurant Protected Routes */}
               <Route
@@ -258,20 +281,30 @@ export function App() {
                   </ProtectedRoute>
                 }
               />
-              <Route
-                path="/admin/analytics"
-                element={
-                  <ProtectedRoute allowedRoles={['admin']}>
-                    <PlatformAnalyticsPage />
-                  </ProtectedRoute>
-                }
-              />
+                <Route
+                  path="/admin/analytics"
+                  element={
+                    <ProtectedRoute allowedRoles={['admin']}>
+                      <PlatformAnalyticsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/knowledge-base"
+                  element={
+                    <ProtectedRoute allowedRoles={['admin']}>
+                      <KnowledgeBasePage />
+                    </ProtectedRoute>
+                  }
+                />
 
-              {/* Fallback */}
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </CartProvider>
-        </AuthProvider>
+                {/* Fallback */}
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+              <SurplusGuardAIChatbot />
+            </CartProvider>
+          </AuthProvider>
+        </LanguageProvider>
       </ToastProvider>
     </BrowserRouter>
   );

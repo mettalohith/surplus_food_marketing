@@ -9,6 +9,7 @@ import ImageUploader from '../../components/ImageUploader';
 import orderService from '../../services/orderService';
 import reviewService from '../../services/reviewService';
 import complaintService from '../../services/complaintService';
+import marketplacePlusService from '../../services/marketplacePlusService';
 import { useToast } from '../../context/ToastContext';
 import { extractErrorMessage } from '../../services/api';
 import { formatCurrency, formatDateTime } from '../../utils/formatters';
@@ -25,6 +26,7 @@ const STATUS_BADGE = {
 export const MyOrdersPage = () => {
   const { showToast } = useToast();
   const [orders, setOrders] = useState([]);
+  const [waitlistEntries, setWaitlistEntries] = useState([]);
   const [tab, setTab] = useState('active');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -49,8 +51,12 @@ export const MyOrdersPage = () => {
     setLoading(true);
     setError('');
     try {
-      const res = await orderService.getMyOrders({ limit: 50 });
+      const [res, waitRes] = await Promise.all([
+        orderService.getMyOrders({ limit: 50 }),
+        marketplacePlusService.getMyWaitlist().catch(() => ({ data: { entries: [] } })),
+      ]);
       setOrders(res.data?.orders || []);
+      setWaitlistEntries(waitRes.data?.entries || []);
     } catch (err) {
       setError(extractErrorMessage(err, 'Unable to load your orders.'));
     } finally {
@@ -163,6 +169,61 @@ export const MyOrdersPage = () => {
         </div>
 
         <ErrorBanner message={error} onRetry={loadOrders} />
+
+        {waitlistEntries.filter((w) => ['waiting', 'offered'].includes(w.status)).length > 0 && (
+          <section className="bg-surface border border-outline-variant rounded-lg p-gutter-md flex flex-col gap-gutter-sm">
+            <h2 className="font-headline text-title-md text-on-surface">
+              My Food Reservation Waitlist
+            </h2>
+            <div className="divide-y divide-outline-variant">
+              {waitlistEntries
+                .filter((w) => ['waiting', 'offered'].includes(w.status))
+                .map((w) => (
+                  <div
+                    key={w._id}
+                    className="py-2 flex flex-wrap items-center justify-between gap-2 text-body-sm"
+                  >
+                    <div>
+                      <strong className="text-on-surface">
+                        {w.foodListingId?.foodName || 'Food Listing'}
+                      </strong>{' '}
+                      • Qty: {w.requestedQuantity} •{' '}
+                      <span className="capitalize font-medium text-primary">{w.status}</span>
+                    </div>
+                    <div className="flex gap-2">
+                      {w.status === 'offered' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await marketplacePlusService.claimWaitlistOffer(w._id);
+                              showToast('Waitlist offer claimed! Order created.', 'success');
+                              loadOrders();
+                            } catch (err) {
+                              showToast(extractErrorMessage(err, 'Could not claim offer.'), 'error');
+                            }
+                          }}
+                          className="px-3 py-1 rounded bg-primary text-on-primary font-label text-label-sm"
+                        >
+                          Claim Now
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await marketplacePlusService.leaveWaitlist(w._id);
+                          loadOrders();
+                        }}
+                        className="px-3 py-1 rounded border border-outline-variant font-label text-label-sm"
+                      >
+                        Leave
+                      </button>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </section>
+        )}
 
         {loading ? (
           <LoadingSpinner label="Loading your orders..." />

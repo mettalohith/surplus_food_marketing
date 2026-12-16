@@ -43,6 +43,27 @@ const donationRequestSchema = new mongoose.Schema(
     requestedPickupTime: {
       type: Date,
     },
+    pickupSlotId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'PickupSlot',
+    },
+    trackingStatus: {
+      type: String,
+      enum: ['awaiting_ready', 'ready', 'en_route', 'arrived', 'collected'],
+      default: 'awaiting_ready',
+    },
+    ngoLocation: {
+      coordinates: { type: [Number], default: undefined },
+      updatedAt: { type: Date },
+      sharingConsent: { type: Boolean, default: false },
+    },
+    trackingEvents: [
+      {
+        status: { type: String, required: true },
+        note: { type: String, default: '' },
+        timestamp: { type: Date, default: Date.now },
+      },
+    ],
     contactPerson: {
       type: String,
       required: [true, 'Contact person is required'],

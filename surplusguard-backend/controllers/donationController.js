@@ -1,6 +1,7 @@
 import DonationRequest from '../models/DonationRequest.js';
 import FoodListing from '../models/FoodListing.js';
 import Restaurant from '../models/Restaurant.js';
+import PickupSlot from '../models/PickupSlot.js';
 import { runInTransaction } from '../config/db.js';
 import { AppError, asyncHandler, sendSuccess } from '../utils/apiResponse.js';
 import { generateBusinessId, generatePickupCode } from '../utils/generatePickupCode.js';
@@ -8,8 +9,8 @@ import { createNotification, processListingExpirations } from '../utils/notifica
 
 const getDonationWithOwnership = async (donationIdParam, user) => {
   const donation = await DonationRequest.findById(donationIdParam)
-    .populate('foodListingId', 'foodName quantityUnit pickupDeadline status')
-    .populate('restaurantId', 'userId restaurantName address phone')
+    .populate('foodListingId', 'foodName quantityUnit pickupDeadline status quantityAvailable quantityReserved')
+    .populate('restaurantId', 'userId restaurantName address phone location')
     .populate('ngoId', 'name email phone ngoDetails');
 
   if (!donation) {
@@ -53,6 +54,7 @@ export const createDonationRequest = asyncHandler(async (req, res) => {
     numberOfBeneficiaries,
     pickupPreference,
     requestedPickupTime,
+    pickupSlotId,
     contactPerson,
     contactPhone,
     specialInstructions,
@@ -138,6 +140,23 @@ export const createDonationRequest = asyncHandler(async (req, res) => {
     listing.syncStatus();
     await listing.save({ session });
 
+    if (pickupSlotId) {
+      const bookedSlot = await PickupSlot.findOneAndUpdate(
+        {
+          _id: pickupSlotId,
+          restaurantId: listing.restaurantId,
+          isActive: true,
+          endTime: { $gt: new Date() },
+          $expr: { $lt: ['$bookedCount', '$maxCapacity'] },
+        },
+        { $inc: { bookedCount: 1 } },
+        { new: true, session }
+      );
+      if (!bookedSlot) {
+        throw new AppError('Selected pickup slot is full or unavailable.', 400);
+      }
+    }
+
     const [donation] = await DonationRequest.create(
       [
         {
@@ -149,11 +168,14 @@ export const createDonationRequest = asyncHandler(async (req, res) => {
           numberOfBeneficiaries: Number(numberOfBeneficiaries),
           pickupPreference: pickupPreference || 'ngo_pickup',
           requestedPickupTime: requestedPickupTime ? new Date(requestedPickupTime) : undefined,
+          ...(pickupSlotId ? { pickupSlotId } : {}),
           contactPerson,
           contactPhone,
           specialInstructions: specialInstructions || '',
           pickupCode: generatePickupCode(),
           status: 'pending',
+          trackingStatus: 'awaiting_ready',
+          trackingEvents: [{ status: 'awaiting_ready', note: 'Donation request submitted' }],
           ...(idempotencyKey ? { idempotencyKey } : {}),
         },
       ],
@@ -285,6 +307,13 @@ export const rejectDonation = asyncHandler(async (req, res) => {
 
   await runInTransaction(async (session) => {
     await releaseDonationQuantity(donation, session);
+    if (donation.pickupSlotId) {
+      await PickupSlot.findOneAndUpdate(
+        { _id: donation.pickupSlotId, bookedCount: { $gte: 1 } },
+        { $inc: { bookedCount: -1 } },
+        { session }
+      );
+    }
     donation.status = 'rejected';
     donation.rejectionReason = req.body?.reason || 'Rejected by restaurant';
     await donation.save({ session });
@@ -317,6 +346,11 @@ export const markDonationReady = asyncHandler(async (req, res) => {
   }
 
   donation.status = 'ready_for_pickup';
+  donation.trackingStatus = 'ready';
+  donation.trackingEvents.push({
+    status: 'ready',
+    note: 'Marked ready for collection by restaurant',
+  });
   await donation.save();
 
   await createNotification({
@@ -372,6 +406,11 @@ export const verifyDonationPickup = asyncHandler(async (req, res) => {
 
     donation.status = 'completed';
     donation.completedAt = new Date();
+    donation.trackingStatus = 'collected';
+    donation.trackingEvents.push({
+      status: 'collected',
+      note: 'Collection verified by restaurant OTP',
+    });
     await donation.save({ session });
   });
 
@@ -400,6 +439,13 @@ export const cancelDonation = asyncHandler(async (req, res) => {
 
   await runInTransaction(async (session) => {
     await releaseDonationQuantity(donation, session);
+    if (donation.pickupSlotId) {
+      await PickupSlot.findOneAndUpdate(
+        { _id: donation.pickupSlotId, bookedCount: { $gte: 1 } },
+        { $inc: { bookedCount: -1 } },
+        { session }
+      );
+    }
     donation.status = 'cancelled';
     donation.cancellationReason = req.body?.reason || 'Cancelled by NGO';
     await donation.save({ session });
@@ -417,4 +463,71 @@ export const cancelDonation = asyncHandler(async (req, res) => {
   }
 
   return sendSuccess(res, 200, 'Donation request cancelled', { donationRequest: donation });
+});
+
+export const updateDonationTracking = asyncHandler(async (req, res) => {
+  const donation = await getDonationWithOwnership(req.params.id, req.user);
+  const { trackingStatus, note = '', coordinates, sharingConsent = false } = req.body;
+
+  if (!['en_route', 'arrived'].includes(trackingStatus)) {
+    throw new AppError('NGOs can update live tracking status to en_route or arrived.', 400);
+  }
+
+  if (!donation.ngoId._id.equals(req.user._id)) {
+    throw new AppError('Only the requesting NGO can share collection arrival status.', 403);
+  }
+
+  if (!['accepted', 'ready_for_pickup'].includes(donation.status)) {
+    throw new AppError('Live tracking is only active for accepted or ready donations.', 400);
+  }
+
+  donation.trackingStatus = trackingStatus;
+  donation.trackingEvents.push({
+    status: trackingStatus,
+    note: note || `NGO marked status as ${trackingStatus}`,
+  });
+
+  if (sharingConsent && Array.isArray(coordinates) && coordinates.length === 2) {
+    donation.ngoLocation = {
+      coordinates: [Number(coordinates[0]), Number(coordinates[1])],
+      updatedAt: new Date(),
+      sharingConsent: true,
+    };
+  }
+
+  await donation.save();
+
+  let travelEstimate = null;
+  const destCoords = donation.restaurantId?.location?.coordinates;
+  const srcCoords = donation.ngoLocation?.coordinates;
+  if (Array.isArray(destCoords) && Array.isArray(srcCoords)) {
+    const toRad = (d) => (d * Math.PI) / 180;
+    const dLat = toRad(destCoords[1] - srcCoords[1]);
+    const dLng = toRad(destCoords[0] - srcCoords[0]);
+    const a =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(srcCoords[1])) * Math.cos(toRad(destCoords[1])) * Math.sin(dLng / 2) ** 2;
+    const distanceKm = Number((6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(1));
+    travelEstimate = {
+      distanceKm,
+      estimatedMinutes: Math.max(3, Math.round((distanceKm / 25) * 60)),
+      source: 'haversine_estimate',
+    };
+  }
+
+  if (donation.restaurantId?.userId) {
+    await createNotification({
+      userId: donation.restaurantId.userId,
+      title: `NGO Collection Update (${donation.donationId})`,
+      message: `${donation.ngoId?.ngoDetails?.organizationName || donation.ngoId?.name} is ${trackingStatus.replace('_', ' ')}.`,
+      type: 'system',
+      relatedId: donation._id,
+      relatedModel: 'DonationRequest',
+    });
+  }
+
+  return sendSuccess(res, 200, 'Donation collection tracking updated', {
+    donationRequest: donation,
+    travelEstimate,
+  });
 });

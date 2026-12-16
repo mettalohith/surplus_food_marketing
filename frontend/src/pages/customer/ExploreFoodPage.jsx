@@ -19,6 +19,7 @@ export const ExploreFoodPage = () => {
   const [priceRange, setPriceRange] = useState('');
   const [maxDistanceKm, setMaxDistanceKm] = useState('15');
   const [deadlineFilter, setDeadlineFilter] = useState('');
+  const [mysteryOnly, setMysteryOnly] = useState(false);
   const [sort, setSort] = useState('newest');
   const [page, setPage] = useState(1);
 
@@ -42,6 +43,7 @@ export const ExploreFoodPage = () => {
 
       if (search.trim()) params.search = search.trim();
       if (selectedCategories.length) params.category = selectedCategories.join(',');
+      if (mysteryOnly) params.isMysteryBox = 'true';
 
       if (priceRange === 'under50') {
         params.maxPrice = 50;
@@ -78,7 +80,7 @@ export const ExploreFoodPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [search, selectedCategories, priceRange, maxDistanceKm, locationIdx, selectedLoc.coords, deadlineFilter, sort, page]);
+  }, [search, selectedCategories, mysteryOnly, priceRange, maxDistanceKm, locationIdx, selectedLoc.coords, deadlineFilter, sort, page]);
 
   useEffect(() => {
     fetchListings();
@@ -257,6 +259,19 @@ export const ExploreFoodPage = () => {
                 <option value="today">Today</option>
               </select>
             </div>
+
+            <label className="inline-flex items-center gap-gutter-xs text-body-sm text-on-surface cursor-pointer">
+              <input
+                type="checkbox"
+                checked={mysteryOnly}
+                onChange={(e) => {
+                  setMysteryOnly(e.target.checked);
+                  setPage(1);
+                }}
+                className="rounded text-primary focus:ring-primary"
+              />
+              <span>Surprise Food Boxes Only</span>
+            </label>
           </aside>
 
           {/* Responsive Food Grid */}

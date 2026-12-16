@@ -174,6 +174,15 @@ const foodListingSchema = new mongoose.Schema(
       enum: ['ngo_pickup', 'restaurant_delivery', 'flexible'],
       default: 'ngo_pickup',
     },
+    isMysteryBox: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    estimatedContents: {
+      type: [String],
+      default: [],
+    },
     location: {
       type: {
         type: String,

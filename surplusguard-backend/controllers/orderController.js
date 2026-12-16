@@ -2,10 +2,12 @@ import Order from '../models/Order.js';
 import FoodListing from '../models/FoodListing.js';
 import Restaurant from '../models/Restaurant.js';
 import Payment from '../models/Payment.js';
+import PickupSlot from '../models/PickupSlot.js';
 import { runInTransaction } from '../config/db.js';
 import { AppError, asyncHandler, sendSuccess } from '../utils/apiResponse.js';
 import { generateBusinessId, generatePickupCode } from '../utils/generatePickupCode.js';
 import { createNotification, processListingExpirations } from '../utils/notificationHelper.js';
+import { offerWaitlistOnRelease } from './waitlistController.js';
 
 const getOrderWithOwnership = async (orderIdParam, user) => {
   const order = await Order.findById(orderIdParam)
@@ -44,7 +46,7 @@ const releaseOrderQuantities = async (order, session) => {
 export const createOrder = asyncHandler(async (req, res) => {
   await processListingExpirations();
 
-  const { items, pickupTime, idempotencyKey } = req.body;
+  const { items, pickupTime, pickupSlotId, idempotencyKey } = req.body;
 
   if (idempotencyKey) {
     const existing = await Order.findOne({ customerId: req.user._id, idempotencyKey });
@@ -153,6 +155,23 @@ export const createOrder = asyncHandler(async (req, res) => {
         throw new AppError('Orders can only be placed with verified restaurants.', 403);
       }
 
+      if (pickupSlotId) {
+        const bookedSlot = await PickupSlot.findOneAndUpdate(
+          {
+            _id: pickupSlotId,
+            restaurantId,
+            isActive: true,
+            endTime: { $gt: new Date() },
+            $expr: { $lt: ['$bookedCount', '$maxCapacity'] },
+          },
+          { $inc: { bookedCount: 1 } },
+          { new: true, session }
+        );
+        if (!bookedSlot) {
+          throw new AppError('Selected pickup slot is full or no longer available.', 400);
+        }
+      }
+
       const [order] = await Order.create(
         [
           {
@@ -162,6 +181,7 @@ export const createOrder = asyncHandler(async (req, res) => {
             items: orderItems,
             totalAmount,
             pickupTime: pickupTime ? new Date(pickupTime) : undefined,
+            ...(pickupSlotId ? { pickupSlotId } : {}),
             pickupCode: generatePickupCode(),
             paymentStatus: 'pending',
             orderStatus: 'pending',
@@ -306,6 +326,13 @@ export const rejectOrder = asyncHandler(async (req, res) => {
 
   await runInTransaction(async (session) => {
     await releaseOrderQuantities(order, session);
+    if (order.pickupSlotId) {
+      await PickupSlot.findOneAndUpdate(
+        { _id: order.pickupSlotId, bookedCount: { $gte: 1 } },
+        { $inc: { bookedCount: -1 } },
+        { session }
+      );
+    }
     order.orderStatus = 'rejected';
     order.cancellationReason = req.body?.reason || 'Rejected by restaurant';
     if (order.paymentStatus === 'paid') {
@@ -318,6 +345,10 @@ export const rejectOrder = asyncHandler(async (req, res) => {
     }
     await order.save({ session });
   });
+
+  for (const item of order.items) {
+    await offerWaitlistOnRelease(item.foodListingId);
+  }
 
   await createNotification({
     userId: order.customerId._id,
@@ -414,6 +445,13 @@ export const cancelOrder = asyncHandler(async (req, res) => {
 
   await runInTransaction(async (session) => {
     await releaseOrderQuantities(order, session);
+    if (order.pickupSlotId) {
+      await PickupSlot.findOneAndUpdate(
+        { _id: order.pickupSlotId, bookedCount: { $gte: 1 } },
+        { $inc: { bookedCount: -1 } },
+        { session }
+      );
+    }
     order.orderStatus = 'cancelled';
     order.cancellationReason = req.body?.reason || 'Cancelled by customer';
     if (order.paymentStatus === 'paid') {
@@ -426,6 +464,10 @@ export const cancelOrder = asyncHandler(async (req, res) => {
     }
     await order.save({ session });
   });
+
+  for (const item of order.items) {
+    await offerWaitlistOnRelease(item.foodListingId);
+  }
 
   if (order.restaurantId?.userId) {
     await createNotification({

@@ -8,6 +8,8 @@ import EmptyState from '../../components/EmptyState';
 import authService from '../../services/authService';
 import foodService from '../../services/foodService';
 import restaurantService from '../../services/restaurantService';
+import aiService from '../../services/aiService';
+import { useToast } from '../../context/ToastContext';
 import { extractErrorMessage } from '../../services/api';
 import { VIJAYAWADA_LOCATIONS, formatCurrency } from '../../utils/formatters';
 
@@ -24,11 +26,16 @@ const CATEGORIES = [
 
 export const CustomerHomePage = () => {
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const [locationIdx, setLocationIdx] = useState(0);
   const [selectedCategory, setSelectedCategory] = useState('');
   const [stats, setStats] = useState({ activeOrders: 0, completedPurchases: 0, moneySaved: 0 });
   const [nearbyListings, setNearbyListings] = useState([]);
   const [bestDeals, setBestDeals] = useState([]);
+  const [mysteryBoxes, setMysteryBoxes] = useState([]);
+  const [recommendations, setRecommendations] = useState([]);
+  const [prefDiet, setPrefDiet] = useState('all');
+  const [prefBudget, setPrefBudget] = useState('');
   const [restaurants, setRestaurants] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -40,7 +47,7 @@ export const CustomerHomePage = () => {
     setError('');
     try {
       const [lng, lat] = selectedLoc.coords;
-      const [dashRes, nearbyRes, dealsRes, restRes] = await Promise.all([
+      const [dashRes, nearbyRes, dealsRes, boxRes, recRes, restRes] = await Promise.all([
         authService.getUserDashboard(),
         foodService.getNearby({
           lng,
@@ -55,19 +62,42 @@ export const CustomerHomePage = () => {
           ...(selectedCategory ? { category: selectedCategory } : {}),
           limit: 3,
         }),
+        foodService.getDiscounted({ isMysteryBox: 'true', limit: 3 }),
+        aiService.getRecommendations({
+          lng,
+          lat,
+          ...(prefDiet !== 'all' ? { dietaryPreference: prefDiet } : {}),
+          ...(prefBudget ? { maxBudget: prefBudget } : {}),
+          limit: 3,
+        }),
         restaurantService.getAll({ limit: 4 }),
       ]);
 
       setStats(dashRes.data || { activeOrders: 0, completedPurchases: 0, moneySaved: 0 });
       setNearbyListings(nearbyRes.data?.listings || []);
       setBestDeals(dealsRes.data?.listings || []);
+      setMysteryBoxes(boxRes.data?.listings || []);
+      setRecommendations(recRes.data?.recommendations || []);
       setRestaurants(restRes.data?.restaurants || []);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load your marketplace home.'));
     } finally {
       setLoading(false);
     }
-  }, [selectedLoc.coords, selectedCategory]);
+  }, [selectedLoc.coords, selectedCategory, prefDiet, prefBudget]);
+
+  const handleSavePrefs = async () => {
+    try {
+      await aiService.updatePreferences({
+        dietaryPreference: prefDiet,
+        maxBudget: prefBudget || null,
+      });
+      showToast('Food recommendation preferences saved!', 'success');
+      loadHomeData();
+    } catch (err) {
+      showToast(extractErrorMessage(err, 'Could not save preferences.'), 'error');
+    }
+  };
 
   useEffect(() => {
     loadHomeData();
@@ -184,6 +214,81 @@ export const CustomerHomePage = () => {
           <LoadingSpinner label="Finding fresh surplus meals near you..." />
         ) : (
           <>
+            {/* Personalized Recommendations */}
+            <section className="bg-surface border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+              <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div>
+                  <h2 className="font-headline text-headline-sm text-on-surface">
+                    Recommended For You
+                  </h2>
+                  <p className="text-body-sm text-on-surface-variant">
+                    Ranked by dietary preference, budget, proximity, and active availability.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-gutter-xs">
+                  <select
+                    aria-label="Dietary preference"
+                    value={prefDiet}
+                    onChange={(e) => setPrefDiet(e.target.value)}
+                    className="rounded border border-outline-variant px-2 py-1.5 text-body-sm"
+                  >
+                    <option value="all">All Food</option>
+                    <option value="veg">Vegetarian Only</option>
+                    <option value="non_veg">Non-Vegetarian</option>
+                  </select>
+                  <input
+                    type="number"
+                    min={10}
+                    value={prefBudget}
+                    onChange={(e) => setPrefBudget(e.target.value)}
+                    placeholder="Max ₹"
+                    className="w-24 rounded border border-outline-variant px-2 py-1.5 text-body-sm tabular-nums"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSavePrefs}
+                    className="px-3 py-1.5 rounded bg-primary text-on-primary font-label text-label-sm"
+                  >
+                    Save Prefs
+                  </button>
+                </div>
+              </div>
+
+              {recommendations.length === 0 ? (
+                <p className="text-body-sm text-on-surface-variant">
+                  No active surplus meals match your current budget or dietary preference filters.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+                  {recommendations.map((rec) => (
+                    <div key={rec.listing._id} className="flex flex-col gap-1">
+                      <FoodCard listing={rec.listing} userCoords={selectedLoc.coords} />
+                      <p className="text-label-sm text-primary px-1">{rec.explanation}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {/* Surprise Food Boxes */}
+            {mysteryBoxes.length > 0 && (
+              <section>
+                <div className="flex items-center justify-between mb-gutter-md">
+                  <h2 className="font-headline text-headline-sm text-on-surface">
+                    Surprise Food Boxes
+                  </h2>
+                  <span className="px-2.5 py-1 rounded-full bg-discount-highlight text-on-discount-highlight font-label text-label-sm">
+                    Mystery Boxes • Allergens Disclosed
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
+                  {mysteryBoxes.map((item) => (
+                    <FoodCard key={item._id} listing={item} userCoords={selectedLoc.coords} />
+                  ))}
+                </div>
+              </section>
+            )}
+
             {/* Available Near You */}
             <section>
               <div className="flex items-center justify-between mb-gutter-md">

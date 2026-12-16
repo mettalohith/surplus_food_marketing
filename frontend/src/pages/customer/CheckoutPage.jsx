@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useToast } from '../../context/ToastContext';
 import orderService from '../../services/orderService';
 import paymentService from '../../services/paymentService';
+import marketplacePlusService from '../../services/marketplacePlusService';
 import { extractErrorMessage } from '../../services/api';
 import { formatCurrency, formatDateTime, formatTime } from '../../utils/formatters';
 import ErrorBanner from '../../components/ErrorBanner';
@@ -61,6 +62,23 @@ export const CheckoutPage = () => {
   }, [earliestDeadline]);
 
   const [selectedSlot, setSelectedSlot] = useState(pickupSlots[0]?.iso || '');
+  const [restaurantSlots, setRestaurantSlots] = useState([]);
+  const [selectedSlotId, setSelectedSlotId] = useState('');
+
+  useEffect(() => {
+    const restId = items[0]?.restaurantId;
+    if (!restId) return;
+    marketplacePlusService
+      .getRestaurantPickupSlots(restId)
+      .then((res) => {
+        const list = (res.data?.slots || []).filter((s) => s.bookedCount < s.maxCapacity);
+        setRestaurantSlots(list);
+        if (list.length > 0) {
+          setSelectedSlotId(list[0]._id);
+        }
+      })
+      .catch(() => {});
+  }, [items]);
 
   // Sandbox / Razorpay pending step
   const [pendingPayment, setPendingPayment] = useState(null);
@@ -79,6 +97,7 @@ export const CheckoutPage = () => {
           quantity: i.quantity,
         })),
         pickupTime: selectedSlot || undefined,
+        ...(selectedSlotId ? { pickupSlotId: selectedSlotId } : {}),
         idempotencyKey,
       });
 
@@ -255,33 +274,69 @@ export const CheckoutPage = () => {
                   )}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
-                  {pickupSlots.map((slot) => {
-                    const checked = selectedSlot === slot.iso;
-                    return (
-                      <label
-                        key={slot.id}
-                        className={`rounded-lg p-gutter-md cursor-pointer flex items-center gap-gutter-sm ${
-                          checked
-                            ? 'border-2 border-primary bg-primary-container'
-                            : 'border border-outline-variant hover:border-primary'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="slot"
-                          checked={checked}
-                          onChange={() => setSelectedSlot(slot.iso)}
-                          className="text-primary focus:ring-primary"
-                        />
-                        <div>
-                          <span className="font-label text-label-md text-on-surface block">
-                            {slot.label}
-                          </span>
-                          <span className="text-body-sm text-on-surface-variant">{slot.tag}</span>
-                        </div>
-                      </label>
-                    );
-                  })}
+                  {restaurantSlots.length > 0
+                    ? restaurantSlots.map((slot) => {
+                        const checked = selectedSlotId === slot._id;
+                        const remaining = Math.max(0, slot.maxCapacity - slot.bookedCount);
+                        return (
+                          <label
+                            key={slot._id}
+                            className={`rounded-lg p-gutter-md cursor-pointer flex items-center gap-gutter-sm ${
+                              checked
+                                ? 'border-2 border-primary bg-primary-container'
+                                : 'border border-outline-variant hover:border-primary'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="slot"
+                              checked={checked}
+                              onChange={() => {
+                                setSelectedSlotId(slot._id);
+                                setSelectedSlot(slot.startTime);
+                              }}
+                              className="text-primary focus:ring-primary"
+                            />
+                            <div>
+                              <span className="font-label text-label-md text-on-surface block">
+                                {slot.slotLabel}
+                              </span>
+                              <span className="text-body-sm text-primary">
+                                {remaining} slot{remaining === 1 ? '' : 's'} left
+                              </span>
+                            </div>
+                          </label>
+                        );
+                      })
+                    : pickupSlots.map((slot) => {
+                        const checked = selectedSlot === slot.iso;
+                        return (
+                          <label
+                            key={slot.id}
+                            className={`rounded-lg p-gutter-md cursor-pointer flex items-center gap-gutter-sm ${
+                              checked
+                                ? 'border-2 border-primary bg-primary-container'
+                                : 'border border-outline-variant hover:border-primary'
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="slot"
+                              checked={checked}
+                              onChange={() => setSelectedSlot(slot.iso)}
+                              className="text-primary focus:ring-primary"
+                            />
+                            <div>
+                              <span className="font-label text-label-md text-on-surface block">
+                                {slot.label}
+                              </span>
+                              <span className="text-body-sm text-on-surface-variant">
+                                {slot.tag}
+                              </span>
+                            </div>
+                          </label>
+                        );
+                      })}
                 </div>
               </section>
 

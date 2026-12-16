@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import NotificationBell from '../components/NotificationBell';
+import LanguageSelector from '../components/LanguageSelector';
 
 const PORTAL_MENUS = {
   restaurant: {
@@ -13,6 +14,7 @@ const PORTAL_MENUS = {
       { to: '/restaurant/orders', icon: 'receipt_long', label: 'Customer Orders' },
       { to: '/restaurant/donations', icon: 'volunteer_activism', label: 'Donation Requests' },
       { to: '/restaurant/profile', icon: 'storefront', label: 'Restaurant Profile' },
+      { to: '/food-safety-advisor', icon: 'health_and_safety', label: 'Food Safety Advisor' },
     ],
   },
   ngo: {
@@ -23,6 +25,7 @@ const PORTAL_MENUS = {
       { to: '/ngo/requests', icon: 'pending_actions', label: 'Donation Requests' },
       { to: '/ngo/pickup', icon: 'qr_code_scanner', label: 'Pickup Pass' },
       { to: '/ngo/profile', icon: 'corporate_fare', label: 'Organization Profile' },
+      { to: '/food-safety-advisor', icon: 'health_and_safety', label: 'Food Safety Advisor' },
     ],
   },
   admin: {
@@ -35,6 +38,7 @@ const PORTAL_MENUS = {
       { to: '/admin/transactions', icon: 'receipt_long', label: 'Orders & Donations' },
       { to: '/admin/complaints', icon: 'report_problem', label: 'Complaints' },
       { to: '/admin/analytics', icon: 'bar_chart', label: 'Reports & Analytics' },
+      { to: '/admin/knowledge-base', icon: 'menu_book', label: 'RAG Knowledge Base' },
     ],
   },
 };
@@ -170,6 +174,9 @@ export const PortalLayout = ({ portalType, title, headerRight, children }) => {
 
           <div className="flex items-center gap-gutter-sm">
             {headerRight}
+            <div className="hidden sm:block">
+              <LanguageSelector compact />
+            </div>
             <NotificationBell />
           </div>
         </header>

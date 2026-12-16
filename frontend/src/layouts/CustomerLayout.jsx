@@ -3,6 +3,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import NotificationBell from '../components/NotificationBell';
+import LanguageSelector from '../components/LanguageSelector';
 import { VIJAYAWADA_LOCATIONS, getInitials } from '../utils/formatters';
 
 export const CustomerLayout = ({
@@ -96,18 +97,43 @@ export const CustomerLayout = ({
             >
               Explore
             </NavLink>
+            <NavLink
+              to="/food-safety-advisor"
+              className={({ isActive }) =>
+                `hidden lg:inline-flex px-gutter-sm py-1.5 font-label text-label-lg ${
+                  isActive ? 'text-primary' : 'text-on-surface-variant hover:text-primary'
+                }`
+              }
+            >
+              Safety Advisor
+            </NavLink>
             {isAuthenticated && user?.role === 'customer' && (
-              <NavLink
-                to="/customer/orders"
-                className={({ isActive }) =>
-                  `hidden lg:inline-flex px-gutter-sm py-1.5 font-label text-label-lg ${
-                    isActive ? 'text-primary' : 'text-on-surface-variant hover:text-primary'
-                  }`
-                }
-              >
-                My Orders
-              </NavLink>
+              <>
+                <NavLink
+                  to="/customer/group-orders"
+                  className={({ isActive }) =>
+                    `hidden lg:inline-flex px-gutter-sm py-1.5 font-label text-label-lg ${
+                      isActive ? 'text-primary' : 'text-on-surface-variant hover:text-primary'
+                    }`
+                  }
+                >
+                  Group Orders
+                </NavLink>
+                <NavLink
+                  to="/customer/orders"
+                  className={({ isActive }) =>
+                    `hidden lg:inline-flex px-gutter-sm py-1.5 font-label text-label-lg ${
+                      isActive ? 'text-primary' : 'text-on-surface-variant hover:text-primary'
+                    }`
+                  }
+                >
+                  My Orders
+                </NavLink>
+              </>
             )}
+            <div className="hidden md:block">
+              <LanguageSelector compact />
+            </div>
 
             <Link
               to="/cart"

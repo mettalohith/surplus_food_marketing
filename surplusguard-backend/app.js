@@ -19,6 +19,11 @@ import notificationRoutes from './routes/notificationRoutes.js';
 import reviewRoutes from './routes/reviewRoutes.js';
 import complaintRoutes from './routes/complaintRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import aiRoutes from './routes/aiRoutes.js';
+import knowledgeBaseRoutes from './routes/knowledgeBaseRoutes.js';
+import groupOrderRoutes from './routes/groupOrderRoutes.js';
+import pickupSlotRoutes from './routes/pickupSlotRoutes.js';
+import waitlistRoutes from './routes/waitlistRoutes.js';
 
 const app = express();
 
@@ -112,7 +117,12 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/complaints', complaintRoutes);
+app.use('/api/admin/knowledge-base', knowledgeBaseRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/ai', aiRoutes);
+app.use('/api/group-orders', groupOrderRoutes);
+app.use('/api/pickup-slots', pickupSlotRoutes);
+app.use('/api/waitlist', waitlistRoutes);
 
 // Centralized 404 & error handling
 app.use(notFound);

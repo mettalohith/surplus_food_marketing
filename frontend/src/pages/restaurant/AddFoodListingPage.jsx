@@ -6,6 +6,7 @@ import ErrorBanner from '../../components/ErrorBanner';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import foodService from '../../services/foodService';
+import aiService from '../../services/aiService';
 import { extractErrorMessage } from '../../services/api';
 import {
   FALLBACK_FOOD_IMAGE,
@@ -41,8 +42,19 @@ export const AddFoodListingPage = () => {
     ingredients: '',
     intendedRecipientType: 'All Verified NGOs & Shelters',
     pickupDeliveryOption: 'ngo_pickup',
+    isMysteryBox: false,
+    estimatedContents: '',
     declaredByRestaurant: false,
   });
+
+  // AI Vision & Voice states
+  const [aiAnalyzing, setAiAnalyzing] = useState(false);
+  const [aiSuggestionsMeta, setAiSuggestionsMeta] = useState(null);
+  const [voiceLang, setVoiceLang] = useState('en-IN');
+  const [voiceTranscript, setVoiceTranscript] = useState('');
+  const [listening, setListening] = useState(false);
+  const [parsingVoice, setParsingVoice] = useState(false);
+  const [voiceMissingFields, setVoiceMissingFields] = useState([]);
 
   const updateField = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
 
@@ -50,6 +62,102 @@ export const AddFoodListingPage = () => {
     setFoodImageFile(file);
     if (file) {
       setPreviewImgUrl(URL.createObjectURL(file));
+    }
+  };
+
+  const handleAnalyzeImage = async () => {
+    if (!foodImageFile) {
+      showToast('Please select a food photograph first.', 'warning');
+      return;
+    }
+    setAiAnalyzing(true);
+    setError('');
+    try {
+      const fd = new FormData();
+      fd.append('foodImage', foodImageFile);
+      const res = await aiService.analyzeFoodImage(fd);
+      const s = res.data?.suggestions;
+      if (s) {
+        setForm((prev) => ({
+          ...prev,
+          foodName: s.foodName || prev.foodName,
+          category: s.category || prev.category,
+          description: s.description || prev.description,
+          ingredients: s.possibleVisibleIngredients?.length
+            ? s.possibleVisibleIngredients.join(', ')
+            : prev.ingredients,
+        }));
+        setAiSuggestionsMeta(s);
+        showToast('AI food image suggestions populated! Please review and edit before publishing.', 'success');
+      }
+    } catch (err) {
+      showToast(extractErrorMessage(err, 'AI image analysis unavailable.'), 'error');
+    } finally {
+      setAiAnalyzing(false);
+    }
+  };
+
+  const handleStartBrowserVoice = () => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      showToast('Browser microphone speech recognition is unavailable here. Type or paste your spoken description in the box.', 'info');
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.lang = voiceLang;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    setListening(true);
+    recognition.onresult = (event) => {
+      const text = event.results?.[0]?.[0]?.transcript || '';
+      setVoiceTranscript(text);
+      setListening(false);
+    };
+    recognition.onerror = () => {
+      setListening(false);
+      showToast('Microphone capture failed or permission was denied. You can type the text manually.', 'warning');
+    };
+    recognition.onend = () => setListening(false);
+    recognition.start();
+  };
+
+  const handleParseVoice = async () => {
+    if (!voiceTranscript.trim()) {
+      showToast('Speak or enter a food description first.', 'warning');
+      return;
+    }
+    setParsingVoice(true);
+    setError('');
+    try {
+      const langCode = voiceLang.split('-')[0];
+      const res = await aiService.parseVoiceListing({
+        transcript: voiceTranscript.trim(),
+        languageHint: langCode,
+      });
+      const parsed = res.data;
+      if (parsed.listingType) setListingType(parsed.listingType);
+      setForm((prev) => ({
+        ...prev,
+        foodName: parsed.foodName ?? prev.foodName,
+        category: parsed.category ?? prev.category,
+        quantityAvailable: parsed.quantityAvailable ?? prev.quantityAvailable,
+        quantityUnit: parsed.quantityUnit ?? prev.quantityUnit,
+        discountedPrice: parsed.discountedPrice ?? prev.discountedPrice,
+        originalPrice: parsed.originalPrice ?? prev.originalPrice,
+        description: parsed.description ?? prev.description,
+        preparationDateTime: parsed.preparationDateTime
+          ? toLocalDateTimeInputValue(parsed.preparationDateTime)
+          : prev.preparationDateTime,
+        pickupDeadline: parsed.pickupDeadline
+          ? toLocalDateTimeInputValue(parsed.pickupDeadline)
+          : prev.pickupDeadline,
+      }));
+      setVoiceMissingFields(parsed.missingFields || []);
+      showToast('Voice fields extracted! Review and fill any missing required details.', 'success');
+    } catch (err) {
+      showToast(extractErrorMessage(err, 'Voice listing parsing failed.'), 'error');
+    } finally {
+      setParsingVoice(false);
     }
   };
 
@@ -94,6 +202,10 @@ export const AddFoodListingPage = () => {
       if (listingType === 'discounted') {
         fd.append('originalPrice', String(form.originalPrice));
         fd.append('discountedPrice', String(form.discountedPrice));
+        fd.append('isMysteryBox', String(form.isMysteryBox));
+        if (form.isMysteryBox && form.estimatedContents) {
+          fd.append('estimatedContents', form.estimatedContents);
+        }
       } else {
         fd.append('originalPrice', '0');
         fd.append('discountedPrice', '0');
@@ -194,13 +306,94 @@ export const AddFoodListingPage = () => {
 
       <ErrorBanner message={error} />
 
+      {/* Multilingual Voice Food Listing Assistant */}
+      <section className="bg-surface border border-outline-variant rounded-lg p-gutter-md flex flex-col gap-gutter-sm">
+        <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div className="flex items-center gap-gutter-xs">
+            <span className="material-symbols-outlined text-primary">mic</span>
+            <h2 className="font-headline text-title-md text-on-surface">
+              Multilingual Voice Food Listing (English / తెలుగు / हिन्दी)
+            </h2>
+          </div>
+          <select
+            aria-label="Voice input language"
+            value={voiceLang}
+            onChange={(e) => setVoiceLang(e.target.value)}
+            className="rounded border border-outline-variant px-2 py-1 text-body-sm"
+          >
+            <option value="en-IN">English (India)</option>
+            <option value="te-IN">తెలుగు (Telugu)</option>
+            <option value="hi-IN">हिन्दी (Hindi)</option>
+          </select>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-gutter-sm">
+          <button
+            type="button"
+            onClick={handleStartBrowserVoice}
+            className={`px-gutter-md py-2 rounded border font-label text-label-sm flex items-center justify-center gap-1 ${
+              listening
+                ? 'border-error bg-error-container text-on-error-container'
+                : 'border-primary text-primary hover:bg-primary-container'
+            }`}
+          >
+            <span className="material-symbols-outlined text-title-sm">
+              {listening ? 'graphic_eq' : 'mic'}
+            </span>
+            {listening ? 'Listening...' : 'Speak Listing'}
+          </button>
+          <input
+            type="text"
+            value={voiceTranscript}
+            onChange={(e) => setVoiceTranscript(e.target.value)}
+            placeholder='e.g. "I have 30 extra vegetable meals available today for 60 rupees each"'
+            className="flex-1 rounded border border-outline-variant px-gutter-md py-2 text-body-sm"
+          />
+          <button
+            type="button"
+            disabled={parsingVoice || !voiceTranscript.trim()}
+            onClick={handleParseVoice}
+            className="bg-primary text-on-primary px-gutter-md py-2 rounded font-label text-label-sm hover:bg-on-primary-container disabled:opacity-50"
+          >
+            {parsingVoice ? 'Extracting...' : 'Fill Form from Speech'}
+          </button>
+        </div>
+        {voiceMissingFields.length > 0 && (
+          <p className="text-body-sm text-on-warning-container bg-warning-container rounded px-3 py-1.5">
+            Missing fields not spoken (please complete manually):{' '}
+            <strong>{voiceMissingFields.join(', ')}</strong>
+          </p>
+        )}
+      </section>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
         <form
           onSubmit={handleSubmit}
           className="lg:col-span-8 bg-surface border border-outline-variant rounded-lg p-gutter-lg grid grid-cols-1 sm:grid-cols-2 gap-gutter-md"
         >
-          <div className="sm:col-span-2">
+          <div className="sm:col-span-2 flex flex-col gap-gutter-xs">
             <ImageUploader label="Upload Food Image" onFileSelect={handleFileSelect} />
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                disabled={!foodImageFile || aiAnalyzing}
+                onClick={handleAnalyzeImage}
+                className="inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded border border-primary text-primary font-label text-label-sm hover:bg-primary-container disabled:opacity-50"
+              >
+                <span className="material-symbols-outlined text-title-sm">auto_awesome</span>
+                {aiAnalyzing ? 'Analyzing Photograph...' : 'Analyze Photo with AI'}
+              </button>
+              {aiSuggestionsMeta && (
+                <span className="text-body-sm text-primary">
+                  Suggested: {aiSuggestionsMeta.dietarySuggestion} •{' '}
+                  {aiSuggestionsMeta.tags?.join(', ')}
+                </span>
+              )}
+            </div>
+            {aiSuggestionsMeta && (
+              <p className="text-body-sm bg-info-container text-on-info-container rounded p-2">
+                {aiSuggestionsMeta.disclaimer}
+              </p>
+            )}
           </div>
 
           <label className="flex flex-col gap-gutter-xs">
@@ -404,6 +597,34 @@ export const AddFoodListingPage = () => {
               className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md focus:border-primary focus:ring-primary"
             />
           </label>
+
+          {listingType === 'discounted' && (
+            <div className="sm:col-span-2 bg-discount-highlight/50 border border-accent/40 rounded-lg p-gutter-md flex flex-col gap-gutter-sm">
+              <label className="inline-flex items-center gap-gutter-xs font-label text-label-md text-on-surface cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.isMysteryBox}
+                  onChange={(e) => updateField('isMysteryBox', e.target.checked)}
+                  className="rounded text-primary focus:ring-primary"
+                />
+                <span>List as Surprise Food Box (Discounted Mystery Box)</span>
+              </label>
+              {form.isMysteryBox && (
+                <label className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-sm text-on-surface">
+                    Estimated Contents / Item Categories (always disclose known allergens below!)
+                  </span>
+                  <input
+                    type="text"
+                    value={form.estimatedContents}
+                    onChange={(e) => updateField('estimatedContents', e.target.value)}
+                    placeholder="Assorted veg curries, rice, or evening bakery snacks"
+                    className="rounded border border-outline-variant px-gutter-md py-2 text-body-sm"
+                  />
+                </label>
+              )}
+            </div>
+          )}
 
           <label className="sm:col-span-2 bg-info-container text-on-info-container rounded-lg p-gutter-md flex items-start gap-gutter-sm cursor-pointer">
             <input

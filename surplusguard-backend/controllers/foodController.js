@@ -93,6 +93,10 @@ const buildPublicDiscoveryFilter = async (queryParams) => {
     filter.pickupDeliveryOption = queryParams.pickupDeliveryOption;
   }
 
+  if (queryParams.isMysteryBox === 'true') {
+    filter.isMysteryBox = true;
+  }
+
   if (listingType) {
     filter.listingType = listingType;
   }
@@ -181,6 +185,8 @@ export const createFoodListing = asyncHandler(async (req, res) => {
     foodSafetyDeclaration,
     intendedRecipientType,
     pickupDeliveryOption,
+    isMysteryBox,
+    estimatedContents,
   } = req.body;
 
   const prepDate = new Date(preparationDateTime);
@@ -233,6 +239,8 @@ export const createFoodListing = asyncHandler(async (req, res) => {
     foodSafetyDeclaration: declaration,
     intendedRecipientType: intendedRecipientType || 'All Verified NGOs & Shelters',
     pickupDeliveryOption: pickupDeliveryOption || 'ngo_pickup',
+    isMysteryBox: isMysteryBox === true || isMysteryBox === 'true',
+    estimatedContents: parseArrayField(estimatedContents),
     location: req.restaurant.location,
     status: 'available',
   });

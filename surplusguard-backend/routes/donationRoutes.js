@@ -9,6 +9,7 @@ import {
   markDonationReady,
   verifyDonationPickup,
   cancelDonation,
+  updateDonationTracking,
 } from '../controllers/donationController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { authorize, requireVerifiedAccount } from '../middleware/roleMiddleware.js';
@@ -58,5 +59,6 @@ router.patch(
   validateRequest,
   cancelDonation
 );
+router.patch('/:id/tracking', authorize('ngo'), updateDonationTracking);
 
 export default router;
