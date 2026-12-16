@@ -58,7 +58,8 @@ export const uploadImage = async (file, folder = 'general') => {
   }
 
   // Local development fallback when Cloudinary credentials are not configured
-  const uploadsDir = path.resolve(process.cwd(), 'uploads', folder);
+  const uploadsRoot = process.env.VERCEL ? path.join('/tmp', 'uploads') : path.resolve(process.cwd(), 'uploads');
+  const uploadsDir = path.join(uploadsRoot, folder);
   await fs.promises.mkdir(uploadsDir, { recursive: true });
 
   const ext = path.extname(file.originalname || '') || '.jpg';

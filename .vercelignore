@@ -1,0 +1,8 @@
+**/.env
+**/.env.local
+**/.env.*.local
+**/node_modules
+**/tests
+**/uploads
+stitch_surplusguard_food_marketplace_platform
+.git

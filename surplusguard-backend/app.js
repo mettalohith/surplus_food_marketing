@@ -27,16 +27,27 @@ import waitlistRoutes from './routes/waitlistRoutes.js';
 
 const app = express();
 
+// Trust Vercel / reverse proxy headers for accurate client IP & rate limiting
+app.set('trust proxy', 1);
+
 // Security headers
 app.use(helmet());
 
-// CORS configuration for React + Vite frontend
+// CORS configuration for React + Vite frontend (including automatic Vercel deployment origins)
 const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173,http://127.0.0.1:5173')
   .split(',')
   .map((o) => o.trim())
   .filter(Boolean);
 if (allowedOrigins.includes('http://localhost:5173') && !allowedOrigins.includes('http://127.0.0.1:5173')) {
   allowedOrigins.push('http://127.0.0.1:5173');
+}
+for (const vercelHost of [process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]) {
+  if (vercelHost) {
+    const originUrl = vercelHost.startsWith('http') ? vercelHost : `https://${vercelHost}`;
+    if (!allowedOrigins.includes(originUrl)) {
+      allowedOrigins.push(originUrl);
+    }
+  }
 }
 
 app.use(
@@ -91,8 +102,11 @@ if (process.env.NODE_ENV !== 'test') {
   app.use('/api/auth/forgot-password', authLimiter);
 }
 
-// Local development upload fallback static serving
-app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
+// Local development upload fallback static serving (uses /tmp/uploads on Vercel serverless)
+const uploadsBaseDir = process.env.VERCEL
+  ? path.join('/tmp', 'uploads')
+  : path.resolve(process.cwd(), 'uploads');
+app.use('/uploads', express.static(uploadsBaseDir));
 
 // Health check
 app.get('/api/health', (_req, res) => {
