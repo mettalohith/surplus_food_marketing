@@ -1,3 +1,4 @@
+import express from 'express';
 import mongoose from 'mongoose';
 import app from './app.js';
 import connectDB from './config/db.js';
@@ -26,16 +27,22 @@ const ensureConnected = async () => {
   await dbConnectPromise;
 };
 
-export default async function handler(req, res) {
+const serverlessApp = express();
+
+serverlessApp.use(async (_req, res, next) => {
   try {
     await ensureConnected();
-    return app(req, res);
+    return next();
   } catch (err) {
-    console.error('Vercel serverless handler error:', err.message);
+    console.error('Vercel serverless DB connection error:', err.message);
     return res.status(500).json({
       success: false,
       message: 'Database connection error. Check MONGO_URI and Atlas Network Access.',
       data: null,
     });
   }
-}
+});
+
+serverlessApp.use(app);
+
+export default serverlessApp;
