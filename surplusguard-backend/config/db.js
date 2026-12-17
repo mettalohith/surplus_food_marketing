@@ -45,7 +45,15 @@ export const connectDB = async (uri = process.env.MONGO_URI) => {
     throw new Error('MONGO_URI environment variable is not defined');
   }
 
-  const conn = await mongoose.connect(uri);
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
+
+  const conn = await mongoose.connect(uri, {
+    serverSelectionTimeoutMS: 8000,
+    connectTimeoutMS: 8000,
+    maxPoolSize: 10,
+  });
 
   try {
     const admin = conn.connection.db.admin();

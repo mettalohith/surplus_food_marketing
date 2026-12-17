@@ -4,13 +4,14 @@ import FoodCard from '../../components/FoodCard';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorBanner from '../../components/ErrorBanner';
 import EmptyState from '../../components/EmptyState';
+import LocationSelectorBar from '../../components/LocationSelectorBar';
+import { useLocationContext } from '../../context/LocationContext';
 import foodService from '../../services/foodService';
 import { extractErrorMessage } from '../../services/api';
-import { VIJAYAWADA_LOCATIONS } from '../../utils/formatters';
 
 export const FindFreeFoodPage = () => {
+  const { currentCoords, isFilteredByLocation, clearToAllLocations } = useLocationContext();
   const [search, setSearch] = useState('');
-  const [locationIdx, setLocationIdx] = useState(0);
   const [category, setCategory] = useState('');
   const [minQuantity, setMinQuantity] = useState('');
   const [deadlineFilter, setDeadlineFilter] = useState('');
@@ -19,8 +20,6 @@ export const FindFreeFoodPage = () => {
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
-  const selectedLoc = VIJAYAWADA_LOCATIONS[locationIdx] || VIJAYAWADA_LOCATIONS[0];
 
   const loadDonations = useCallback(async () => {
     setLoading(true);
@@ -31,9 +30,9 @@ export const FindFreeFoodPage = () => {
       if (category) params.category = category;
       if (minQuantity) params.minQuantity = minQuantity;
       if (pickupDeliveryOption) params.pickupDeliveryOption = pickupDeliveryOption;
-      if (locationIdx > 0) {
-        params.lng = selectedLoc.coords[0];
-        params.lat = selectedLoc.coords[1];
+      if (isFilteredByLocation && Array.isArray(currentCoords)) {
+        params.lng = currentCoords[0];
+        params.lat = currentCoords[1];
         params.maxDistanceKm = 15;
       }
       if (deadlineFilter === '4h') {
@@ -52,7 +51,7 @@ export const FindFreeFoodPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [search, category, minQuantity, pickupDeliveryOption, locationIdx, selectedLoc.coords, deadlineFilter]);
+  }, [search, category, minQuantity, pickupDeliveryOption, isFilteredByLocation, currentCoords, deadlineFilter]);
 
   useEffect(() => {
     loadDonations();
@@ -77,18 +76,9 @@ export const FindFreeFoodPage = () => {
           placeholder="Search food..."
           className="rounded border border-outline-variant px-gutter-sm py-2 text-body-sm"
         />
-        <select
-          aria-label="Location"
-          value={locationIdx}
-          onChange={(e) => setLocationIdx(Number(e.target.value))}
-          className="rounded border border-outline-variant px-gutter-sm py-2 text-body-sm"
-        >
-          {VIJAYAWADA_LOCATIONS.map((loc, idx) => (
-            <option key={loc.label} value={idx}>
-              {loc.label}
-            </option>
-          ))}
-        </select>
+        <div className="lg:col-span-2">
+          <LocationSelectorBar />
+        </div>
         <select
           aria-label="Food category"
           value={category}
@@ -147,7 +137,7 @@ export const FindFreeFoodPage = () => {
           actionLabel="Clear Filters"
           onAction={() => {
             setSearch('');
-            setLocationIdx(0);
+            clearToAllLocations();
             setCategory('');
             setMinQuantity('');
             setDeadlineFilter('');
@@ -160,7 +150,7 @@ export const FindFreeFoodPage = () => {
             <FoodCard
               key={item._id}
               listing={item}
-              userCoords={selectedLoc.coords}
+              userCoords={currentCoords}
               actionLabel="Request Donation"
               to={`/ngo/donations/${item._id}`}
             />

@@ -4,12 +4,12 @@ import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import NotificationBell from '../components/NotificationBell';
 import LanguageSelector from '../components/LanguageSelector';
-import { VIJAYAWADA_LOCATIONS, getInitials } from '../utils/formatters';
+import LocationSelectorBar from '../components/LocationSelectorBar';
+import { getInitials } from '../utils/formatters';
 
 export const CustomerLayout = ({
   children,
-  selectedLocationIdx = 0,
-  onLocationChange,
+  showLocationSelector = true,
   searchQuery = '',
   onSearchSubmit,
 }) => {
@@ -47,23 +47,9 @@ export const CustomerLayout = ({
               </span>
             </Link>
 
-            {onLocationChange && (
-              <div className="hidden md:flex items-center gap-gutter-xs px-gutter-sm py-1.5 rounded bg-surface-container-low border border-outline-variant text-body-sm text-on-surface">
-                <span className="material-symbols-outlined text-primary text-title-md" aria-hidden="true">
-                  location_on
-                </span>
-                <select
-                  aria-label="Select location"
-                  value={selectedLocationIdx}
-                  onChange={(e) => onLocationChange(Number(e.target.value))}
-                  className="bg-transparent border-0 p-0 pr-6 text-body-sm font-medium text-on-surface focus:ring-0"
-                >
-                  {VIJAYAWADA_LOCATIONS.map((loc, idx) => (
-                    <option key={loc.label} value={idx}>
-                      {loc.label}
-                    </option>
-                  ))}
-                </select>
+            {showLocationSelector && (
+              <div className="hidden md:block">
+                <LocationSelectorBar compact />
               </div>
             )}
           </div>

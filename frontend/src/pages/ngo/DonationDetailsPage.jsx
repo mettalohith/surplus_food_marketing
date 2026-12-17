@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { useLocationContext } from '../../context/LocationContext';
+import locationService from '../../services/locationService';
 import foodService from '../../services/foodService';
 import donationService from '../../services/donationService';
 import marketplacePlusService from '../../services/marketplacePlusService';
@@ -19,8 +21,10 @@ export const DonationDetailsPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { showToast } = useToast();
+  const { currentCoords, detectLiveLocation } = useLocationContext();
 
   const [listing, setListing] = useState(null);
+  const [routeEta, setRouteEta] = useState(null);
   const [slots, setSlots] = useState([]);
   const [selectedSlotId, setSelectedSlotId] = useState('');
   const [loading, setLoading] = useState(true);
@@ -71,6 +75,15 @@ export const DonationDetailsPage = () => {
   useEffect(() => {
     loadListing();
   }, [loadListing]);
+
+  useEffect(() => {
+    const destCoords = listing?.location?.coordinates || listing?.restaurantId?.location?.coordinates;
+    if (!Array.isArray(currentCoords) || !Array.isArray(destCoords)) {
+      setRouteEta(null);
+      return;
+    }
+    locationService.getRouteEstimate(currentCoords, destCoords).then(setRouteEta);
+  }, [currentCoords, listing]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -148,6 +161,21 @@ export const DonationDetailsPage = () => {
                   </strong>{' '}
                   • {listing.restaurantId?.address}
                 </p>
+                <div className="flex flex-wrap items-center gap-2 text-body-sm">
+                  {routeEta ? (
+                    <span className="px-2.5 py-1 rounded bg-primary-container/40 text-primary font-label text-label-sm">
+                      Live OSRM Route: {routeEta.distanceKm} km (~{routeEta.durationMinutes} mins drive)
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={detectLiveLocation}
+                      className="text-label-sm font-label text-primary hover:underline"
+                    >
+                      Detect my live GPS for real-time distance &amp; travel ETA
+                    </button>
+                  )}
+                </div>
                 <p className="text-body-md text-on-surface-variant">{listing.description}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm text-body-sm">
                   <div className="p-gutter-sm rounded bg-surface-container-low">

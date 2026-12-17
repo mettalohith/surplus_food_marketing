@@ -10,8 +10,9 @@ import foodService from '../../services/foodService';
 import restaurantService from '../../services/restaurantService';
 import aiService from '../../services/aiService';
 import { useToast } from '../../context/ToastContext';
+import { useLocationContext } from '../../context/LocationContext';
 import { extractErrorMessage } from '../../services/api';
-import { VIJAYAWADA_LOCATIONS, formatCurrency } from '../../utils/formatters';
+import { formatCurrency } from '../../utils/formatters';
 
 const CATEGORIES = [
   { label: 'All Meals', value: '' },
@@ -27,10 +28,11 @@ const CATEGORIES = [
 export const CustomerHomePage = () => {
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const [locationIdx, setLocationIdx] = useState(0);
+  const { location, currentCoords, isFilteredByLocation } = useLocationContext();
   const [selectedCategory, setSelectedCategory] = useState('');
   const [stats, setStats] = useState({ activeOrders: 0, completedPurchases: 0, moneySaved: 0 });
   const [nearbyListings, setNearbyListings] = useState([]);
+  const [usingGlobalFallback, setUsingGlobalFallback] = useState(false);
   const [bestDeals, setBestDeals] = useState([]);
   const [mysteryBoxes, setMysteryBoxes] = useState([]);
   const [recommendations, setRecommendations] = useState([]);
@@ -40,23 +42,29 @@ export const CustomerHomePage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const selectedLoc = VIJAYAWADA_LOCATIONS[locationIdx] || VIJAYAWADA_LOCATIONS[0];
-
   const loadHomeData = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const [lng, lat] = selectedLoc.coords;
-      const [dashRes, nearbyRes, dealsRes, boxRes, recRes, restRes] = await Promise.all([
+      const hasCoords = Array.isArray(currentCoords) && currentCoords.length === 2;
+      const nearbyCall =
+        isFilteredByLocation && hasCoords
+          ? foodService.getNearby({
+              lng: currentCoords[0],
+              lat: currentCoords[1],
+              maxDistanceKm: 15,
+              listingType: 'discounted',
+              ...(selectedCategory ? { category: selectedCategory } : {}),
+              limit: 6,
+            })
+          : foodService.getDiscounted({
+              ...(selectedCategory ? { category: selectedCategory } : {}),
+              limit: 6,
+            });
+
+      const [dashRes, nearbyRes, dealsRes, boxRes, recRes, restRes] = await Promise.allSettled([
         authService.getUserDashboard(),
-        foodService.getNearby({
-          lng,
-          lat,
-          maxDistanceKm: 15,
-          listingType: 'discounted',
-          ...(selectedCategory ? { category: selectedCategory } : {}),
-          limit: 6,
-        }),
+        nearbyCall,
         foodService.getDiscounted({
           sort: 'lowest_price',
           ...(selectedCategory ? { category: selectedCategory } : {}),
@@ -64,8 +72,7 @@ export const CustomerHomePage = () => {
         }),
         foodService.getDiscounted({ isMysteryBox: 'true', limit: 3 }),
         aiService.getRecommendations({
-          lng,
-          lat,
+          ...(hasCoords ? { lng: currentCoords[0], lat: currentCoords[1] } : {}),
           ...(prefDiet !== 'all' ? { dietaryPreference: prefDiet } : {}),
           ...(prefBudget ? { maxBudget: prefBudget } : {}),
           limit: 3,
@@ -73,18 +80,48 @@ export const CustomerHomePage = () => {
         restaurantService.getAll({ limit: 4 }),
       ]);
 
-      setStats(dashRes.data || { activeOrders: 0, completedPurchases: 0, moneySaved: 0 });
-      setNearbyListings(nearbyRes.data?.listings || []);
-      setBestDeals(dealsRes.data?.listings || []);
-      setMysteryBoxes(boxRes.data?.listings || []);
-      setRecommendations(recRes.data?.recommendations || []);
-      setRestaurants(restRes.data?.restaurants || []);
+      if (dashRes.status === 'fulfilled') {
+        setStats(dashRes.value.data || { activeOrders: 0, completedPurchases: 0, moneySaved: 0 });
+      }
+
+      let primaryList =
+        nearbyRes.status === 'fulfilled' ? nearbyRes.value.data?.listings || [] : [];
+      let usedFallback = false;
+
+      // If live/selected location has no listings within 15km, fall back to available deals
+      if (isFilteredByLocation && primaryList.length === 0) {
+        const globalRes = await foodService.getDiscounted({
+          ...(selectedCategory ? { category: selectedCategory } : {}),
+          limit: 6,
+        });
+        primaryList = globalRes.data?.listings || [];
+        usedFallback = primaryList.length > 0;
+      }
+
+      setNearbyListings(primaryList);
+      setUsingGlobalFallback(usedFallback);
+      setBestDeals(dealsRes.status === 'fulfilled' ? dealsRes.value.data?.listings || [] : []);
+      setMysteryBoxes(boxRes.status === 'fulfilled' ? boxRes.value.data?.listings || [] : []);
+      setRecommendations(
+        recRes.status === 'fulfilled' ? recRes.value.data?.recommendations || [] : []
+      );
+      setRestaurants(
+        restRes.status === 'fulfilled' ? restRes.value.data?.restaurants || [] : []
+      );
+
+      if (
+        nearbyRes.status === 'rejected' &&
+        dealsRes.status === 'rejected' &&
+        restRes.status === 'rejected'
+      ) {
+        setError(extractErrorMessage(nearbyRes.reason, 'Failed to load marketplace listings.'));
+      }
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load your marketplace home.'));
     } finally {
       setLoading(false);
     }
-  }, [selectedLoc.coords, selectedCategory, prefDiet, prefBudget]);
+  }, [currentCoords, isFilteredByLocation, selectedCategory, prefDiet, prefBudget]);
 
   const handleSavePrefs = async () => {
     try {
@@ -105,8 +142,6 @@ export const CustomerHomePage = () => {
 
   return (
     <CustomerLayout
-      selectedLocationIdx={locationIdx}
-      onLocationChange={setLocationIdx}
       onSearchSubmit={(q) => navigate(`/explore?search=${encodeURIComponent(q)}`)}
     >
       <div className="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-xl">
@@ -283,7 +318,7 @@ export const CustomerHomePage = () => {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
                   {mysteryBoxes.map((item) => (
-                    <FoodCard key={item._id} listing={item} userCoords={selectedLoc.coords} />
+                    <FoodCard key={item._id} listing={item} userCoords={currentCoords} />
                   ))}
                 </div>
               </section>
@@ -292,9 +327,18 @@ export const CustomerHomePage = () => {
             {/* Available Near You */}
             <section>
               <div className="flex items-center justify-between mb-gutter-md">
-                <h2 className="font-headline text-headline-sm text-on-surface">
-                  Available Near You
-                </h2>
+                <div>
+                  <h2 className="font-headline text-headline-sm text-on-surface">
+                    {isFilteredByLocation && !usingGlobalFallback
+                      ? `Available Near ${location.label}`
+                      : 'Fresh Surplus Meals Available'}
+                  </h2>
+                  {usingGlobalFallback && (
+                    <p className="text-body-sm text-on-surface-variant">
+                      No kitchens within 15 km of {location.label}; showing active SurplusGuard listings.
+                    </p>
+                  )}
+                </div>
                 <Link to="/explore" className="font-label text-label-md text-primary hover:underline">
                   See all
                 </Link>
@@ -310,7 +354,7 @@ export const CustomerHomePage = () => {
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg">
                   {nearbyListings.map((item) => (
-                    <FoodCard key={item._id} listing={item} userCoords={selectedLoc.coords} />
+                    <FoodCard key={item._id} listing={item} userCoords={currentCoords} />
                   ))}
                 </div>
               )}
@@ -329,7 +373,7 @@ export const CustomerHomePage = () => {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg">
                   {bestDeals.map((item) => (
-                    <FoodCard key={item._id} listing={item} userCoords={selectedLoc.coords} />
+                    <FoodCard key={item._id} listing={item} userCoords={currentCoords} />
                   ))}
                 </div>
               </section>

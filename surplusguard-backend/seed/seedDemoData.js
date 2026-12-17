@@ -641,7 +641,7 @@ export const seedDemoData = async ({ refresh = false } = {}) => {
       restaurantId: rest._id,
       slotLabel: 'Evening Batch 1 (06:00 PM - 08:00 PM)',
       startTime: hoursFromNow(1),
-      endTime: hoursFromNow(5),
+      endTime: hoursFromNow(72),
       maxCapacity: 20,
       bookedCount: 2,
       isActive: true,
@@ -650,8 +650,8 @@ export const seedDemoData = async ({ refresh = false } = {}) => {
     const slot2 = await PickupSlot.create({
       restaurantId: rest._id,
       slotLabel: 'Late Evening Batch (08:00 PM - 10:30 PM)',
-      startTime: hoursFromNow(5),
-      endTime: hoursFromNow(9),
+      startTime: hoursFromNow(4),
+      endTime: hoursFromNow(96),
       maxCapacity: 25,
       bookedCount: 1,
       isActive: true,
@@ -687,7 +687,7 @@ export const seedDemoData = async ({ refresh = false } = {}) => {
       quantityUnit: item.unit,
       preparationDateTime: hoursAgo(1.5 + (i % 3) * 0.5),
       pickupStartTime: new Date(),
-      pickupDeadline: hoursFromNow(4 + (i % 6)),
+      pickupDeadline: hoursFromNow(72 + (i % 24)),
       storageInstructions:
         item.category === 'bakery' || item.category === 'snacks'
           ? 'Store in a cool dry container and consume within pickup window.'
@@ -723,7 +723,7 @@ export const seedDemoData = async ({ refresh = false } = {}) => {
       quantityUnit: item.unit,
       preparationDateTime: hoursAgo(1 + (i % 2) * 0.5),
       pickupStartTime: new Date(),
-      pickupDeadline: hoursFromNow(5 + (i % 5)),
+      pickupDeadline: hoursFromNow(72 + (i % 24)),
       storageInstructions: 'Transport in covered food-grade containers and inspect before serving.',
       ingredients: item.ingredients,
       allergens: item.allergens,

@@ -5,16 +5,17 @@ import FoodCard from '../../components/FoodCard';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorBanner from '../../components/ErrorBanner';
 import EmptyState from '../../components/EmptyState';
+import LocationSelectorBar from '../../components/LocationSelectorBar';
+import { useLocationContext } from '../../context/LocationContext';
 import foodService from '../../services/foodService';
 import { extractErrorMessage } from '../../services/api';
-import { VIJAYAWADA_LOCATIONS } from '../../utils/formatters';
 
 const CATEGORY_OPTIONS = ['meals', 'biryani', 'breakfast', 'bakery', 'snacks', 'desserts', 'beverages'];
 
 export const ExploreFoodPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { location, currentCoords, isFilteredByLocation, clearToAllLocations } = useLocationContext();
   const [search, setSearch] = useState(searchParams.get('search') || '');
-  const [locationIdx, setLocationIdx] = useState(0);
   const [selectedCategories, setSelectedCategories] = useState([]);
   const [priceRange, setPriceRange] = useState('');
   const [maxDistanceKm, setMaxDistanceKm] = useState('15');
@@ -27,8 +28,6 @@ export const ExploreFoodPage = () => {
   const [pagination, setPagination] = useState({ total: 0, page: 1, pages: 1 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
-  const selectedLoc = VIJAYAWADA_LOCATIONS[locationIdx] || VIJAYAWADA_LOCATIONS[0];
 
   const fetchListings = useCallback(async () => {
     setLoading(true);
@@ -55,10 +54,9 @@ export const ExploreFoodPage = () => {
         params.maxPrice = 200;
       }
 
-      if (locationIdx > 0 || maxDistanceKm) {
-        const [lng, lat] = selectedLoc.coords;
-        params.lng = lng;
-        params.lat = lat;
+      if (isFilteredByLocation && Array.isArray(currentCoords)) {
+        params.lng = currentCoords[0];
+        params.lat = currentCoords[1];
         params.maxDistanceKm = Number(maxDistanceKm) || 15;
       }
 
@@ -80,7 +78,7 @@ export const ExploreFoodPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [search, selectedCategories, mysteryOnly, priceRange, maxDistanceKm, locationIdx, selectedLoc.coords, deadlineFilter, sort, page]);
+  }, [search, selectedCategories, mysteryOnly, priceRange, maxDistanceKm, isFilteredByLocation, currentCoords, deadlineFilter, sort, page]);
 
   useEffect(() => {
     fetchListings();
@@ -95,11 +93,12 @@ export const ExploreFoodPage = () => {
 
   const resetFilters = () => {
     setSearch('');
-    setLocationIdx(0);
+    clearToAllLocations();
     setSelectedCategories([]);
     setPriceRange('');
     setMaxDistanceKm('15');
     setDeadlineFilter('');
+    setMysteryOnly(false);
     setSort('newest');
     setPage(1);
     setSearchParams({});
@@ -107,11 +106,6 @@ export const ExploreFoodPage = () => {
 
   return (
     <CustomerLayout
-      selectedLocationIdx={locationIdx}
-      onLocationChange={(idx) => {
-        setLocationIdx(idx);
-        setPage(1);
-      }}
       searchQuery={search}
       onSearchSubmit={(q) => {
         setSearch(q);
@@ -125,7 +119,7 @@ export const ExploreFoodPage = () => {
               Explore Surplus Food
             </h1>
             <p className="text-body-md text-on-surface-variant">
-              Showing {pagination.total} verified surplus listings in {selectedLoc.label}
+              Showing {pagination.total} verified surplus listings in {location.label}
             </p>
           </div>
           <div className="flex items-center gap-gutter-sm">
@@ -175,21 +169,8 @@ export const ExploreFoodPage = () => {
             </div>
 
             <div className="flex flex-col gap-gutter-xs">
-              <span className="font-label text-label-md text-on-surface">Location</span>
-              <select
-                value={locationIdx}
-                onChange={(e) => {
-                  setLocationIdx(Number(e.target.value));
-                  setPage(1);
-                }}
-                className="rounded border border-outline-variant bg-surface px-gutter-sm py-2 text-body-sm focus:border-primary focus:ring-primary"
-              >
-                {VIJAYAWADA_LOCATIONS.map((loc, idx) => (
-                  <option key={loc.label} value={idx}>
-                    {loc.label}
-                  </option>
-                ))}
-              </select>
+              <span className="font-label text-label-md text-on-surface">Real-Time Location</span>
+              <LocationSelectorBar />
             </div>
 
             <div className="flex flex-col gap-gutter-xs">
@@ -292,7 +273,7 @@ export const ExploreFoodPage = () => {
               <>
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-lg">
                   {listings.map((item) => (
-                    <FoodCard key={item._id} listing={item} userCoords={selectedLoc.coords} />
+                    <FoodCard key={item._id} listing={item} userCoords={currentCoords} />
                   ))}
                 </div>
 

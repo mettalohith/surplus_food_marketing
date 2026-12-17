@@ -3,6 +3,7 @@ import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { ToastProvider } from './context/ToastContext';
 import { LanguageProvider } from './context/LanguageContext';
+import { LocationProvider } from './context/LocationContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import SurplusGuardAIChatbot from './components/SurplusGuardAIChatbot';
 
@@ -54,7 +55,8 @@ export function App() {
     <BrowserRouter>
       <ToastProvider>
         <LanguageProvider>
-          <AuthProvider>
+          <LocationProvider>
+            <AuthProvider>
             <CartProvider>
               <Routes>
                 {/* Public Routes */}
@@ -303,7 +305,8 @@ export function App() {
               </Routes>
               <SurplusGuardAIChatbot />
             </CartProvider>
-          </AuthProvider>
+            </AuthProvider>
+          </LocationProvider>
         </LanguageProvider>
       </ToastProvider>
     </BrowserRouter>

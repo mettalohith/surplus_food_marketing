@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth, getRoleDashboardPath } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { extractErrorMessage } from '../../services/api';
+import locationService from '../../services/locationService';
 import { VIJAYAWADA_LOCATIONS } from '../../utils/formatters';
 
 export const RegisterPage = () => {
@@ -12,6 +13,7 @@ export const RegisterPage = () => {
 
   const [role, setRole] = useState('customer');
   const [submitting, setSubmitting] = useState(false);
+  const [locating, setLocating] = useState(false);
   const [error, setError] = useState('');
 
   const [form, setForm] = useState({
@@ -21,6 +23,7 @@ export const RegisterPage = () => {
     password: '',
     address: 'Benz Circle, Vijayawada, AP',
     locationIdx: 1,
+    customCoords: null,
     // Restaurant
     restaurantName: '',
     restaurantType: 'restaurant',
@@ -35,6 +38,23 @@ export const RegisterPage = () => {
 
   const updateField = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleDetectLocation = async () => {
+    setLocating(true);
+    try {
+      const detected = await locationService.detectRealTimeLocation();
+      setForm((prev) => ({
+        ...prev,
+        address: detected.displayName || detected.label || prev.address,
+        customCoords: detected.coords,
+      }));
+      showToast(`Detected location: ${detected.label}`, 'success');
+    } catch (err) {
+      showToast(err?.message || 'Unable to detect GPS location.', 'error');
+    } finally {
+      setLocating(false);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -54,7 +74,7 @@ export const RegisterPage = () => {
         address: form.address,
         location: {
           type: 'Point',
-          coordinates: selectedLoc.coords,
+          coordinates: Array.isArray(form.customCoords) ? form.customCoords : selectedLoc.coords,
         },
       };
 
@@ -318,11 +338,24 @@ export const RegisterPage = () => {
                 />
               </label>
 
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">City Area (Geo Location)</span>
+              <div className="flex flex-col gap-gutter-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-label text-label-md text-on-surface">City Area (Geo Location)</span>
+                  <button
+                    type="button"
+                    onClick={handleDetectLocation}
+                    disabled={locating}
+                    className="text-label-sm font-label text-primary hover:underline disabled:opacity-60"
+                  >
+                    {locating ? 'Detecting...' : 'Use Live GPS'}
+                  </button>
+                </div>
                 <select
                   value={form.locationIdx}
-                  onChange={(e) => updateField('locationIdx', Number(e.target.value))}
+                  onChange={(e) => {
+                    updateField('locationIdx', Number(e.target.value));
+                    updateField('customCoords', null);
+                  }}
                   className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md focus:border-primary focus:ring-primary"
                 >
                   {VIJAYAWADA_LOCATIONS.map((loc, idx) => (
@@ -331,7 +364,12 @@ export const RegisterPage = () => {
                     </option>
                   ))}
                 </select>
-              </label>
+                {Array.isArray(form.customCoords) && (
+                  <span className="text-label-sm text-primary">
+                    Using live GPS: {form.customCoords[1].toFixed(4)}, {form.customCoords[0].toFixed(4)}
+                  </span>
+                )}
+              </div>
 
               <label className="flex flex-col gap-gutter-xs md:col-span-2">
                 <span className="font-label text-label-md text-on-surface">Full Address</span>

@@ -25,6 +25,13 @@
       }
     },
     {
+      "source": "/((?!api/|uploads/|assets/|demo-food/|.*\\..*).*)",
+      "destination": {
+        "service": "frontend",
+        "path": "/index.html"
+      }
+    },
+    {
       "source": "/(.*)",
       "destination": {
         "service": "frontend"

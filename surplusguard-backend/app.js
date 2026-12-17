@@ -24,6 +24,7 @@ import knowledgeBaseRoutes from './routes/knowledgeBaseRoutes.js';
 import groupOrderRoutes from './routes/groupOrderRoutes.js';
 import pickupSlotRoutes from './routes/pickupSlotRoutes.js';
 import waitlistRoutes from './routes/waitlistRoutes.js';
+import locationRoutes from './routes/locationRoutes.js';
 
 const app = express();
 
@@ -41,7 +42,11 @@ const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173,http://
 if (allowedOrigins.includes('http://localhost:5173') && !allowedOrigins.includes('http://127.0.0.1:5173')) {
   allowedOrigins.push('http://127.0.0.1:5173');
 }
-for (const vercelHost of [process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]) {
+for (const vercelHost of [
+  process.env.VERCEL_URL,
+  process.env.VERCEL_BRANCH_URL,
+  process.env.VERCEL_PROJECT_PRODUCTION_URL,
+]) {
   if (vercelHost) {
     const originUrl = vercelHost.startsWith('http') ? vercelHost : `https://${vercelHost}`;
     if (!allowedOrigins.includes(originUrl)) {
@@ -50,17 +55,26 @@ for (const vercelHost of [process.env.VERCEL_URL, process.env.VERCEL_PROJECT_PRO
   }
 }
 
-app.use(
-  cors({
+app.use((req, res, next) => {
+  const reqHost = req.headers['x-forwarded-host'] || req.headers.host;
+  return cors({
     origin: (origin, callback) => {
       if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
+      try {
+        const originHost = new URL(origin).host;
+        if (reqHost && originHost === reqHost) {
+          return callback(null, true);
+        }
+      } catch {
+        // Invalid origin URL
+      }
       return callback(new Error('Not allowed by CORS'));
     },
     credentials: true,
-  })
-);
+  })(req, res, next);
+});
 
 // Body parsers & cookie parser
 app.use(express.json({ limit: '1mb' }));
@@ -137,6 +151,7 @@ app.use('/api/ai', aiRoutes);
 app.use('/api/group-orders', groupOrderRoutes);
 app.use('/api/pickup-slots', pickupSlotRoutes);
 app.use('/api/waitlist', waitlistRoutes);
+app.use('/api/locations', locationRoutes);
 
 // Centralized 404 & error handling
 app.use(notFound);

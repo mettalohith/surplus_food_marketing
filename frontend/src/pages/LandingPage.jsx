@@ -1,40 +1,49 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth, getRoleDashboardPath } from '../context/AuthContext';
+import { useLocationContext } from '../context/LocationContext';
 import foodService from '../services/foodService';
 import FoodCard from '../components/FoodCard';
 import LoadingSpinner from '../components/LoadingSpinner';
+import ErrorBanner from '../components/ErrorBanner';
+import LocationSelectorBar from '../components/LocationSelectorBar';
+import { extractErrorMessage } from '../services/api';
 import { formatTime } from '../utils/formatters';
 
 export const LandingPage = () => {
   const { isAuthenticated, user } = useAuth();
+  const { currentCoords } = useLocationContext();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [discounted, setDiscounted] = useState([]);
   const [donations, setDonations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState('');
+
+  const loadPreview = useCallback(async () => {
+    setLoading(true);
+    setApiError('');
+    const [discRes, donRes] = await Promise.allSettled([
+      foodService.getDiscounted({ limit: 6 }),
+      foodService.getDonations({ limit: 4 }),
+    ]);
+
+    if (discRes.status === 'fulfilled') {
+      setDiscounted(discRes.value.data?.listings || []);
+    } else {
+      setApiError(
+        extractErrorMessage(discRes.reason, 'Unable to load food listings from server.')
+      );
+    }
+
+    if (donRes.status === 'fulfilled') {
+      setDonations(donRes.value.data?.listings || []);
+    }
+    setLoading(false);
+  }, []);
 
   useEffect(() => {
-    let active = true;
-    const loadPreview = async () => {
-      try {
-        const [discRes, donRes] = await Promise.all([
-          foodService.getDiscounted({ limit: 3 }),
-          foodService.getDonations({ limit: 2 }),
-        ]);
-        if (!active) return;
-        setDiscounted(discRes.data?.listings || []);
-        setDonations(donRes.data?.listings || []);
-      } catch {
-        // Keep page usable even if backend is offline on initial landing load
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
     loadPreview();
-    return () => {
-      active = false;
-    };
-  }, []);
+  }, [loadPreview]);
 
   return (
     <div className="bg-background text-on-background font-body min-h-screen flex flex-col">
@@ -267,23 +276,28 @@ export const LandingPage = () => {
                   Fresh Meals at 50% Off Near You
                 </h2>
               </div>
-              <Link
-                to="/explore"
-                className="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary hover:underline"
-              >
-                <span>Browse all deals</span>
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  arrow_forward
-                </span>
-              </Link>
+              <div className="flex flex-wrap items-center gap-gutter-md">
+                <LocationSelectorBar compact />
+                <Link
+                  to="/explore"
+                  className="inline-flex items-center gap-gutter-xs font-label text-label-lg text-primary hover:underline"
+                >
+                  <span>Browse all deals</span>
+                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                    arrow_forward
+                  </span>
+                </Link>
+              </div>
             </div>
+
+            <ErrorBanner message={apiError} onRetry={loadPreview} />
 
             {loading ? (
               <LoadingSpinner label="Loading surplus deals..." />
             ) : discounted.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg">
                 {discounted.map((item) => (
-                  <FoodCard key={item._id} listing={item} />
+                  <FoodCard key={item._id} listing={item} userCoords={currentCoords} />
                 ))}
               </div>
             ) : (

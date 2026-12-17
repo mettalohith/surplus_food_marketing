@@ -4,6 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useToast } from '../../context/ToastContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useLocationContext } from '../../context/LocationContext';
+import locationService from '../../services/locationService';
 import CustomerLayout from '../../layouts/CustomerLayout';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorBanner from '../../components/ErrorBanner';
@@ -27,8 +29,10 @@ export const FoodDetailsPage = () => {
   const { addItem, replaceCartWithItem } = useCart();
   const { showToast } = useToast();
   const { language } = useLanguage();
+  const { currentCoords, detectLiveLocation } = useLocationContext();
 
   const [listing, setListing] = useState(null);
+  const [routeEta, setRouteEta] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [qty, setQty] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -68,6 +72,15 @@ export const FoodDetailsPage = () => {
   useEffect(() => {
     loadDetails();
   }, [loadDetails]);
+
+  useEffect(() => {
+    const destCoords = listing?.location?.coordinates || listing?.restaurantId?.location?.coordinates;
+    if (!Array.isArray(currentCoords) || !Array.isArray(destCoords)) {
+      setRouteEta(null);
+      return;
+    }
+    locationService.getRouteEstimate(currentCoords, destCoords).then(setRouteEta);
+  }, [currentCoords, listing]);
 
   const handleTranslate = async () => {
     if (!listing) return;
@@ -216,11 +229,24 @@ export const FoodDetailsPage = () => {
               <p className="text-body-sm text-on-surface-variant">
                 {restaurant.restaurantName} — {restaurant.address}
               </p>
-              <div className="h-28 rounded-md bg-surface-container border border-outline-variant flex flex-col items-center justify-center text-on-surface-variant gap-gutter-xs">
+              <div className="min-h-28 p-gutter-sm rounded-md bg-surface-container border border-outline-variant flex flex-col items-center justify-center text-on-surface-variant gap-gutter-xs text-center">
                 <span className="material-symbols-outlined text-headline-md text-primary" aria-hidden="true">
                   location_on
                 </span>
                 <span className="text-body-sm font-medium">{restaurant.address}</span>
+                {routeEta ? (
+                  <span className="text-label-sm font-label text-primary">
+                    Live route: {routeEta.distanceKm} km (~{routeEta.durationMinutes} min drive)
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={detectLiveLocation}
+                    className="text-label-sm font-label text-primary hover:underline"
+                  >
+                    Detect my live GPS for distance &amp; travel ETA
+                  </button>
+                )}
               </div>
             </div>
           </div>
