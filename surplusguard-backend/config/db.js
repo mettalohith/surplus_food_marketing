@@ -40,7 +40,10 @@ export const runInTransaction = async (workFn) => {
   }
 };
 
-export const connectDB = async (uri = process.env.MONGO_URI || process.env.MONGODB_URI) => {
+export const connectDB = async (rawUri = process.env.MONGO_URI || process.env.MONGODB_URI) => {
+  const uri = String(rawUri || '')
+    .trim()
+    .replace(/^['"]|['"]$/g, '');
   if (!uri) {
     throw new Error('MONGO_URI (or MONGODB_URI) environment variable is not defined');
   }
@@ -53,6 +56,7 @@ export const connectDB = async (uri = process.env.MONGO_URI || process.env.MONGO
     serverSelectionTimeoutMS: 8000,
     connectTimeoutMS: 8000,
     maxPoolSize: 10,
+    family: 4,
   });
 
   try {
