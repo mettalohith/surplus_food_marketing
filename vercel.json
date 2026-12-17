@@ -3,7 +3,13 @@
   "services": {
     "frontend": {
       "root": "frontend",
-      "framework": "vite"
+      "framework": "vite",
+      "rewrites": [
+        {
+          "source": "/((?!assets/|demo-food/|.*\\..*).*)",
+          "destination": "/index.html"
+        }
+      ]
     },
     "surplusguard-backend": {
       "root": "surplusguard-backend",
@@ -22,13 +28,6 @@
       "source": "/uploads/(.*)",
       "destination": {
         "service": "surplusguard-backend"
-      }
-    },
-    {
-      "source": "/((?!api/|uploads/|assets/|demo-food/|.*\\..*).*)",
-      "destination": {
-        "service": "frontend",
-        "path": "/index.html"
       }
     },
     {
