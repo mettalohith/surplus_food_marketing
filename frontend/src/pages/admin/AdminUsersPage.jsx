@@ -3,6 +3,7 @@ import PortalLayout from '../../layouts/PortalLayout';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorBanner from '../../components/ErrorBanner';
 import adminService from '../../services/adminService';
+import { StatusBadge } from '../../components/ui';
 import { useToast } from '../../context/ToastContext';
 import { extractErrorMessage } from '../../services/api';
 
@@ -95,7 +96,9 @@ export const AdminUsersPage = () => {
                   <td className="px-gutter-md py-3 font-medium text-on-surface">{u.name}</td>
                   <td className="px-gutter-md py-3 text-on-surface-variant">{u.email}</td>
                   <td className="px-gutter-md py-3 capitalize">{u.role}</td>
-                  <td className="px-gutter-md py-3 capitalize">{u.verificationStatus}</td>
+                  <td className="px-gutter-md py-3 capitalize">
+                    {String(u.verificationStatus || '').replace(/_/g, ' ')}
+                  </td>
                   <td className="px-gutter-md py-3">
                     <span
                       className={`px-2 py-0.5 rounded-full font-label text-label-sm capitalize ${
@@ -136,6 +139,7 @@ export const AdminUsersPage = () => {
                 <th className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Owner</th>
                 <th className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">FSSAI</th>
                 <th className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Type</th>
+                <th className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Violations</th>
                 <th className="px-gutter-md py-3 font-label text-label-md text-on-surface-variant">Status</th>
               </tr>
             </thead>
@@ -146,7 +150,18 @@ export const AdminUsersPage = () => {
                   <td className="px-gutter-md py-3">{r.ownerName}</td>
                   <td className="px-gutter-md py-3 font-mono">{r.foodSafetyLicenseNumber}</td>
                   <td className="px-gutter-md py-3 capitalize">{r.restaurantType}</td>
-                  <td className="px-gutter-md py-3 capitalize">{r.verificationStatus}</td>
+                  <td className="px-gutter-md py-3 tabular-nums">
+                    <span
+                      className={`font-semibold ${
+                        (r.violationCount || 0) > 0 ? 'text-error' : 'text-on-surface-variant'
+                      }`}
+                    >
+                      {r.violationCount || 0}
+                    </span>
+                  </td>
+                  <td className="px-gutter-md py-3">
+                    <StatusBadge status={r.verificationStatus} />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -173,7 +188,9 @@ export const AdminUsersPage = () => {
                   <td className="px-gutter-md py-3">{n.ngoDetails?.contactPerson}</td>
                   <td className="px-gutter-md py-3 font-mono">{n.ngoDetails?.registrationNumber}</td>
                   <td className="px-gutter-md py-3 capitalize">{n.ngoDetails?.organizationType}</td>
-                  <td className="px-gutter-md py-3 capitalize">{n.verificationStatus}</td>
+                  <td className="px-gutter-md py-3">
+                    <StatusBadge status={n.verificationStatus} />
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -1,5 +1,39 @@
 import mongoose from 'mongoose';
 
+const paymentAuditEntrySchema = new mongoose.Schema(
+  {
+    status: {
+      type: String,
+      enum: ['pending', 'paid', 'cancelled', 'refunded'],
+      required: true,
+    },
+    method: {
+      type: String,
+      trim: true,
+      default: 'pay_at_pickup',
+    },
+    note: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    actorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    actorRole: {
+      type: String,
+      enum: ['customer', 'restaurant', 'ngo', 'admin', 'system'],
+      default: 'system',
+    },
+    timestamp: {
+      type: Date,
+      default: Date.now,
+    },
+  },
+  { _id: false }
+);
+
 const paymentSchema = new mongoose.Schema(
   {
     orderId: {
@@ -14,6 +48,11 @@ const paymentSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    restaurantId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Restaurant',
+      index: true,
+    },
     amount: {
       type: Number,
       required: true,
@@ -25,29 +64,29 @@ const paymentSchema = new mongoose.Schema(
     },
     paymentMethod: {
       type: String,
-      enum: ['razorpay', 'sandbox_mock', 'upi', 'netbanking', 'wallet', 'pay_at_pickup'],
-      default: 'razorpay',
+      enum: ['pay_at_pickup', 'cash_on_pickup', 'upi_on_pickup'],
+      default: 'pay_at_pickup',
     },
-    razorpayOrderId: {
-      type: String,
-      trim: true,
-    },
-    transactionId: {
+    collectionReference: {
       type: String,
       trim: true,
     },
     paymentStatus: {
       type: String,
-      enum: ['created', 'pending', 'paid', 'failed', 'refunded'],
-      default: 'created',
+      enum: ['pending', 'paid', 'cancelled', 'refunded'],
+      default: 'pending',
+      index: true,
     },
-    gatewayResponse: {
-      type: mongoose.Schema.Types.Mixed,
-      default: {},
+    confirmedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
     },
-    isSandbox: {
-      type: Boolean,
-      default: false,
+    confirmedAt: {
+      type: Date,
+    },
+    auditTrail: {
+      type: [paymentAuditEntrySchema],
+      default: [],
     },
     isDemo: {
       type: Boolean,

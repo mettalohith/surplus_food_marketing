@@ -1,4 +1,5 @@
 import { body } from 'express-validator';
+import { isValidFssaiFormat } from '../utils/demoMode.js';
 
 export const registerValidator = [
   body('name').trim().notEmpty().withMessage('Name is required').isLength({ min: 2, max: 100 }),
@@ -39,7 +40,15 @@ export const registerValidator = [
     .if(body('role').equals('restaurant'))
     .trim()
     .notEmpty()
-    .withMessage('foodSafetyLicenseNumber is required for restaurant registration'),
+    .withMessage('foodSafetyLicenseNumber is required for restaurant registration')
+    .custom((value) => {
+      if (!isValidFssaiFormat(value)) {
+        throw new Error(
+          'Food safety license number must be 4-40 alphanumeric characters (standard or demo format)'
+        );
+      }
+      return true;
+    }),
 
   // NGO-specific required fields
   body('organizationName')

@@ -5,6 +5,7 @@ import { runInTransaction } from '../config/db.js';
 import { AppError, asyncHandler, sendSuccess } from '../utils/apiResponse.js';
 import { generateBusinessId, generatePickupCode } from '../utils/generatePickupCode.js';
 import { createNotification, processListingExpirations } from '../utils/notificationHelper.js';
+import { isRestaurantAllowedInActiveMode } from '../utils/demoMode.js';
 
 export const createGroupOrder = asyncHandler(async (req, res) => {
   await processListingExpirations();
@@ -19,63 +20,80 @@ export const createGroupOrder = asyncHandler(async (req, res) => {
   let restaurant;
 
   await runInTransaction(async (session) => {
-    const now = new Date();
-    const listing = await FoodListing.findOneAndUpdate(
-      {
-        _id: foodListingId,
-        listingType: 'discounted',
-        status: { $in: ['available', 'partially_reserved'] },
-        pickupDeadline: { $gt: now },
-        quantityAvailable: { $gte: qty },
-      },
-      { $inc: { quantityAvailable: -qty, quantityReserved: qty } },
-      { new: true, session }
-    );
-
-    if (!listing) {
-      throw new AppError('Listing is unavailable, expired, or has insufficient quantity.', 400);
-    }
-
-    restaurant = await Restaurant.findById(listing.restaurantId).session(session);
-    if (!restaurant || restaurant.verificationStatus !== 'verified') {
-      throw new AppError('Group orders can only be created for verified restaurants.', 403);
-    }
-
-    listing.syncStatus();
-    await listing.save({ session });
-
-    const unitPrice = Number(listing.discountedPrice);
-    const subtotal = Number((unitPrice * qty).toFixed(2));
-
-    const [created] = await GroupOrder.create(
-      [
+    let reservedListingId = null;
+    try {
+      const now = new Date();
+      const listing = await FoodListing.findOneAndUpdate(
         {
-          groupCode: generateBusinessId('GRP'),
-          creatorId: req.user._id,
-          restaurantId: listing.restaurantId,
-          foodListingId: listing._id,
-          foodNameSnapshot: listing.foodName,
-          unitPrice,
-          members: [
-            {
-              userId: req.user._id,
-              name: req.user.name,
-              quantity: qty,
-              subtotal,
-              paymentStatus: 'pending',
-            },
-          ],
-          totalQuantity: qty,
-          totalAmount: subtotal,
-          pickupTime: pickupTime ? new Date(pickupTime) : undefined,
-          pickupCode: generatePickupCode(),
-          status: 'open',
+          _id: foodListingId,
+          listingType: 'discounted',
+          status: { $in: ['available', 'partially_reserved'] },
+          pickupDeadline: { $gt: now },
+          quantityAvailable: { $gte: qty },
         },
-      ],
-      { session }
-    );
+        { $inc: { quantityAvailable: -qty, quantityReserved: qty } },
+        { new: true, session }
+      );
 
-    groupOrder = created;
+      if (!listing) {
+        throw new AppError('Listing is unavailable, expired, or has insufficient quantity.', 400);
+      }
+      reservedListingId = listing._id;
+
+      restaurant = await Restaurant.findById(listing.restaurantId).session(session);
+      if (!restaurant || !isRestaurantAllowedInActiveMode(restaurant.verificationStatus)) {
+        throw new AppError('Group orders can only be created for verified or demo-enabled restaurants.', 403);
+      }
+
+      listing.syncStatus();
+      await listing.save({ session });
+
+      const unitPrice = Number(listing.discountedPrice);
+      const subtotal = Number((unitPrice * qty).toFixed(2));
+
+      const [created] = await GroupOrder.create(
+        [
+          {
+            groupCode: generateBusinessId('GRP'),
+            creatorId: req.user._id,
+            restaurantId: listing.restaurantId,
+            foodListingId: listing._id,
+            foodNameSnapshot: listing.foodName,
+            unitPrice,
+            members: [
+              {
+                userId: req.user._id,
+                name: req.user.name,
+                quantity: qty,
+                subtotal,
+                paymentStatus: 'pending',
+              },
+            ],
+            totalQuantity: qty,
+            totalAmount: subtotal,
+            pickupTime: pickupTime ? new Date(pickupTime) : undefined,
+            pickupCode: generatePickupCode(),
+            status: 'open',
+          },
+        ],
+        { session }
+      );
+
+      groupOrder = created;
+    } catch (err) {
+      if (!session && reservedListingId) {
+        const restored = await FoodListing.findOneAndUpdate(
+          { _id: reservedListingId, quantityReserved: { $gte: qty } },
+          { $inc: { quantityAvailable: qty, quantityReserved: -qty } },
+          { new: true }
+        );
+        if (restored) {
+          restored.syncStatus();
+          await restored.save();
+        }
+      }
+      throw err;
+    }
   });
 
   if (restaurant?.userId) {
@@ -258,7 +276,31 @@ export const updateGroupOrderStatus = asyncHandler(async (req, res) => {
       throw new AppError('Invalid group pickup verification code.', 400);
     }
 
+    let verifiedGroup;
     await runInTransaction(async (session) => {
+      const lockedGroup = await GroupOrder.findOneAndUpdate(
+        {
+          _id: groupOrder._id,
+          status: { $in: ['open', 'confirmed', 'ready_for_pickup'] },
+        },
+        {
+          $set: {
+            status: 'completed',
+            completedAt: new Date(),
+            'members.$[elem].paymentStatus': 'paid',
+          },
+        },
+        {
+          arrayFilters: [{ 'elem.paymentStatus': 'pending' }],
+          new: true,
+          session,
+        }
+      );
+
+      if (!lockedGroup) {
+        throw new AppError('Group order has already been completed or cannot be verified.', 409);
+      }
+
       const listing = await FoodListing.findOneAndUpdate(
         { _id: groupOrder.foodListingId, quantityReserved: { $gte: groupOrder.totalQuantity } },
         {
@@ -273,15 +315,10 @@ export const updateGroupOrderStatus = asyncHandler(async (req, res) => {
         listing.syncStatus();
         await listing.save({ session });
       }
-      groupOrder.status = 'completed';
-      groupOrder.completedAt = new Date();
-      groupOrder.members.forEach((m) => {
-        if (m.paymentStatus === 'pending') m.paymentStatus = 'paid';
-      });
-      await groupOrder.save({ session });
+      verifiedGroup = lockedGroup;
     });
 
-    return sendSuccess(res, 200, 'Group order pickup verified and completed', { groupOrder });
+    return sendSuccess(res, 200, 'Group order pickup verified and completed', { groupOrder: verifiedGroup });
   }
 
   throw new AppError('Invalid group order action.', 400);

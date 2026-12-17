@@ -1,7 +1,7 @@
 import express from 'express';
 import {
-  createPaymentOrder,
-  verifyPayment,
+  confirmPayAtPickup,
+  getMyPayments,
   getPaymentByOrder,
 } from '../controllers/paymentController.js';
 import { protect } from '../middleware/authMiddleware.js';
@@ -11,8 +11,10 @@ const router = express.Router();
 
 router.use(protect);
 
-router.post('/create-order', authorize('customer'), createPaymentOrder);
-router.post('/verify', authorize('customer'), verifyPayment);
+router.get('/my-payments', authorize('customer'), getMyPayments);
+router.patch('/:orderId/confirm-pickup', authorize('restaurant', 'admin'), confirmPayAtPickup);
+router.patch('/:orderId/confirm', authorize('restaurant', 'admin'), confirmPayAtPickup);
 router.get('/:orderId', getPaymentByOrder);
+router.get('/:orderId/status', getPaymentByOrder);
 
 export default router;

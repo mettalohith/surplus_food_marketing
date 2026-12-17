@@ -4,6 +4,8 @@ import {
   updateProfile,
   changePassword,
   getUserDashboard,
+  uploadNgoVerificationDocument,
+  getNgoVerificationStatus,
 } from '../controllers/userController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { uploadSingleImage } from '../middleware/uploadMiddleware.js';
@@ -23,6 +25,17 @@ router.put(
   updateProfile
 );
 router.put('/change-password', changePasswordValidator, validateRequest, changePassword);
+router.patch('/change-password', changePasswordValidator, validateRequest, changePassword);
+router.patch(
+  '/profile',
+  uploadSingleImage('profileImage'),
+  updateProfileValidator,
+  validateRequest,
+  updateProfile
+);
+router.post('/profile/image', uploadSingleImage('profileImage'), updateProfile);
+router.get('/ngo/verification-status', getNgoVerificationStatus);
+router.post('/ngo/documents', uploadSingleImage('document'), uploadNgoVerificationDocument);
 router.get('/dashboard', getUserDashboard);
 
 export default router;

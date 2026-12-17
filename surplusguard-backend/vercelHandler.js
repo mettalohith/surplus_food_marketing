@@ -7,6 +7,10 @@ import { configureCloudinary } from './config/cloudinary.js';
 let dbConnectPromise = null;
 let cloudinaryConfigured = false;
 
+mongoose.connection.on('disconnected', () => {
+  dbConnectPromise = null;
+});
+
 const ensureConnected = async () => {
   if (!cloudinaryConfigured) {
     configureCloudinary();
@@ -37,7 +41,7 @@ serverlessApp.use(async (_req, res, next) => {
     console.error('Vercel serverless DB connection error:', err.message);
     return res.status(500).json({
       success: false,
-      message: 'Database connection error. Check MONGO_URI and Atlas Network Access.',
+      message: 'Database connection error. Check MONGO_URI/MONGODB_URI and Atlas Network Access.',
       data: null,
     });
   }

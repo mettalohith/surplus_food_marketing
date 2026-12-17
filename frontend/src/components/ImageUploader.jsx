@@ -70,7 +70,7 @@ export const ImageUploader = ({
         </span>
         <input
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
           multiple={multiple}
           onChange={handleFileChange}
           className="sr-only"

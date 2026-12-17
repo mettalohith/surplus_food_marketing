@@ -57,8 +57,16 @@ api.interceptors.response.use(
   (response) => response.data,
   (error) => {
     const status = error?.response?.status;
+    const code = error?.response?.data?.code || '';
     const url = error?.config?.url || '';
-    if (status === 401 && unauthorizedHandler && !url.includes('/auth/me') && !url.includes('/auth/login')) {
+    const isAiProviderError = String(code).startsWith('AI_PROVIDER_');
+    const isAuthEndpoint = url.includes('/auth/me') || url.includes('/auth/login');
+    const isGenuineAppAuthFailure =
+      status === 401 &&
+      !isAiProviderError &&
+      (!code || code === 'AUTH_TOKEN_INVALID');
+
+    if (isGenuineAppAuthFailure && unauthorizedHandler && !isAuthEndpoint) {
       unauthorizedHandler();
     }
     return Promise.reject(error);

@@ -28,7 +28,7 @@ export const getBrowserCoordinates = () =>
 export const reverseGeocode = async (lng, lat) => {
   try {
     const res = await api.get('/locations/reverse', { params: { lng, lat } });
-    if (res.data?.data?.label) return res.data.data;
+    if (res?.data?.label) return res.data;
   } catch {
     // Fall back to direct free CORS-friendly reverse geocoding
   }
@@ -58,7 +58,7 @@ export const reverseGeocode = async (lng, lat) => {
 export const detectApproximateIpLocation = async () => {
   try {
     const res = await api.get('/locations/ip');
-    if (res.data?.data?.coords) return res.data.data;
+    if (res?.data?.coords) return res.data;
   } catch {
     // Direct free GeoJS fallback
   }
@@ -97,8 +97,44 @@ export const detectRealTimeLocation = async () => {
 export const searchPlaces = async (query) => {
   const clean = String(query || '').trim();
   if (clean.length < 2) return [];
-  const res = await api.get('/locations/search', { params: { q: clean } });
-  return res.data?.data?.places || [];
+  try {
+    const res = await api.get('/locations/search', { params: { q: clean } });
+    const places = res?.data?.places || [];
+    if (places.length > 0) return places;
+  } catch {
+    // Fall through to direct OpenStreetMap Nominatim lookup
+  }
+
+  try {
+    const params = new URLSearchParams({
+      q: clean,
+      format: 'jsonv2',
+      addressdetails: '1',
+      limit: '6',
+    });
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!r.ok) return [];
+    const items = await r.json();
+    return (Array.isArray(items) ? items : []).map((item) => {
+      const addr = item.address || {};
+      const locality = addr.suburb || addr.neighbourhood || addr.town || addr.village || '';
+      const city = addr.city || addr.state_district || addr.state || '';
+      const label =
+        locality && city && locality !== city
+          ? `${locality}, ${city}`
+          : city || (item.display_name || '').split(',').slice(0, 2).join(', ').trim();
+      return {
+        label,
+        displayName: item.display_name,
+        coords: [Number(item.lon), Number(item.lat)],
+        provider: 'openstreetmap_nominatim',
+      };
+    });
+  } catch {
+    return [];
+  }
 };
 
 export const getRouteEstimate = async (fromCoords, toCoords) => {
@@ -112,7 +148,7 @@ export const getRouteEstimate = async (fromCoords, toCoords) => {
         toLat: toCoords[1],
       },
     });
-    return res.data?.data || null;
+    return res?.data || null;
   } catch {
     return null;
   }

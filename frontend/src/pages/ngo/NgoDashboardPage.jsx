@@ -1,20 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PortalLayout from '../../layouts/PortalLayout';
-import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorBanner from '../../components/ErrorBanner';
+import { StatCard, DashboardSkeleton, StatusBadge } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import ngoService from '../../services/ngoService';
 import foodService from '../../services/foodService';
 import donationService from '../../services/donationService';
+import activityService from '../../services/activityService';
+import ActivityTimeline from '../../components/ActivityTimeline';
 import { extractErrorMessage } from '../../services/api';
 import { formatTime } from '../../utils/formatters';
 
 export const NgoDashboardPage = () => {
-  const { user } = useAuth();
+  const { user, demoMode } = useAuth();
+  const isNgoEnabled =
+    user?.verificationStatus === 'verified' ||
+    (user?.verificationStatus === 'demo_verified' && demoMode);
   const [stats, setStats] = useState(null);
   const [opportunities, setOpportunities] = useState([]);
   const [myRequests, setMyRequests] = useState([]);
+  const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -22,14 +28,16 @@ export const NgoDashboardPage = () => {
     setLoading(true);
     setError('');
     try {
-      const [dashRes, donListRes, reqRes] = await Promise.all([
+      const [dashRes, donListRes, reqRes, actRes] = await Promise.all([
         ngoService.getDashboard(),
         foodService.getDonations({ limit: 4 }),
         donationService.getMyRequests({ limit: 10 }),
+        activityService.getTimeline({ scope: 'ngo', limit: 10 }).catch(() => ({ data: { activities: [] } })),
       ]);
       setStats(dashRes.data);
       setOpportunities(donListRes.data?.listings || []);
       setMyRequests(reqRes.data?.requests || []);
+      setActivities(actRes.data?.activities || []);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load NGO dashboard.'));
     } finally {
@@ -42,7 +50,7 @@ export const NgoDashboardPage = () => {
   }, [loadDashboard]);
 
   const upcomingPickups = myRequests.filter((r) =>
-    ['accepted', 'ready_for_pickup'].includes(r.status)
+    ['accepted', 'ready_for_pickup', 'handed_over'].includes(r.status)
   );
   const acceptedCount = myRequests.filter((r) => r.status === 'accepted').length;
 
@@ -61,7 +69,25 @@ export const NgoDashboardPage = () => {
     >
       <ErrorBanner message={error} onRetry={loadDashboard} />
 
-      {user?.verificationStatus !== 'verified' && (
+      {user?.verificationStatus === 'demo_verified' && demoMode && (
+        <div className="bg-success-container/70 border border-primary/30 text-on-success-container rounded-lg p-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div className="flex items-center gap-gutter-sm">
+            <span className="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">
+              check_circle
+            </span>
+            <span className="text-body-md font-medium">
+              Demo Mode: Your NGO account is enabled for prototype testing. You can browse free
+              donations and submit pickup requests.
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {user?.isDemo && <StatusBadge status="demo" label="DEMO" icon="science" />}
+            <StatusBadge status="demo_verified" icon="check_circle" />
+          </div>
+        </div>
+      )}
+
+      {!isNgoEnabled && (
         <div className="bg-warning-container border border-accent text-on-warning-container rounded-lg p-gutter-md text-body-md font-medium">
           Your NGO verification status is currently <strong>{user?.verificationStatus}</strong>.
           Only admin-verified NGOs and orphanages can submit donation requests.
@@ -69,49 +95,51 @@ export const NgoDashboardPage = () => {
       )}
 
       {loading ? (
-        <LoadingSpinner label="Loading NGO portal..." />
+        <DashboardSkeleton />
       ) : (
         <>
-          {/* KPI Cards */}
-          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md">
-            <article className="bg-donation-highlight border border-primary rounded-lg p-gutter-md shadow-sm">
-              <span className="text-body-sm text-on-donation-highlight">
-                Available Nearby Donations
-              </span>
-              <p className="font-headline text-headline-md text-on-donation-highlight mt-gutter-xs tabular-nums">
-                {stats?.availableDonationsNearby ?? 0}
-              </p>
-              <span className="text-label-sm text-on-donation-highlight font-label">
-                Within 25 km
-              </span>
-            </article>
-            <article className="bg-surface border border-outline-variant rounded-lg p-gutter-md shadow-sm">
-              <span className="text-body-sm text-on-surface-variant">Active / Pending Requests</span>
-              <p className="font-headline text-headline-md text-on-surface mt-gutter-xs tabular-nums">
-                {stats?.pendingRequests ?? 0}
-              </p>
-              <span className="text-label-sm text-on-warning-container font-label">
-                Awaiting approval or pickup
-              </span>
-            </article>
-            <article className="bg-surface border border-outline-variant rounded-lg p-gutter-md shadow-sm">
-              <span className="text-body-sm text-on-surface-variant">Accepted Donations</span>
-              <p className="font-headline text-headline-md text-on-surface mt-gutter-xs tabular-nums">
-                {acceptedCount}
-              </p>
-              <span className="text-label-sm text-primary font-label">
-                {upcomingPickups.length} ready for pickup
-              </span>
-            </article>
-            <article className="bg-surface border border-outline-variant rounded-lg p-gutter-md shadow-sm">
-              <span className="text-body-sm text-on-surface-variant">Completed Collections</span>
-              <p className="font-headline text-headline-md text-on-surface mt-gutter-xs tabular-nums">
-                {stats?.completedCollections ?? 0}
-              </p>
-              <span className="text-label-sm text-on-surface-variant">
-                {stats?.beneficiariesServed ?? 0} beneficiaries served
-              </span>
-            </article>
+          {/* 6 Live NGO KPI Cards */}
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-gutter-md">
+            <StatCard
+              variant="sage"
+              icon="volunteer_activism"
+              label="Available Donations"
+              value={stats?.availableDonations ?? stats?.availableDonationsNearby ?? 0}
+              hint={`${stats?.availableDonationsNearby ?? 0} within 25km`}
+            />
+            <StatCard
+              variant="amber"
+              icon="pending_actions"
+              label="Pending Requests"
+              value={stats?.pendingRequests ?? 0}
+              hint="Awaiting restaurant review"
+            />
+            <StatCard
+              icon="task_alt"
+              label="Approved Donations"
+              value={stats?.approvedRequests ?? acceptedCount}
+              hint={`${upcomingPickups.length} active pickups`}
+            />
+            <StatCard
+              variant="forest"
+              icon="inventory_2"
+              label="Completed Pickups"
+              value={stats?.completedCollections ?? 0}
+              hint={`${stats?.totalUnitsCollected ?? 0} packs collected`}
+            />
+            <StatCard
+              icon="diversity_1"
+              label="Total Meals Received"
+              value={stats?.beneficiariesServed ?? 0}
+              hint="People fed from rescues"
+            />
+            <StatCard
+              variant="sage"
+              icon="eco"
+              label="Food Rescued (kg)"
+              value={stats?.foodRescuedKg ?? 0}
+              hint="Estimated rescued weight"
+            />
           </section>
 
           {/* Recent Donation Opportunities & Upcoming Pickups */}
@@ -208,6 +236,10 @@ export const NgoDashboardPage = () => {
               )}
             </section>
           </div>
+
+          <section className="bg-surface border border-outline-variant rounded-lg p-gutter-lg">
+            <ActivityTimeline items={activities} title="Recent NGO Donation & Collection Timeline" />
+          </section>
         </>
       )}
     </PortalLayout>

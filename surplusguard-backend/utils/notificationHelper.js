@@ -1,7 +1,10 @@
-import nodemailer from 'nodemailer';
 import Notification from '../models/Notification.js';
 import FoodListing from '../models/FoodListing.js';
 import Restaurant from '../models/Restaurant.js';
+import Order from '../models/Order.js';
+import DonationRequest from '../models/DonationRequest.js';
+import Payment from '../models/Payment.js';
+import PickupSlot from '../models/PickupSlot.js';
 
 const realtimeSubscribers = [];
 
@@ -14,30 +17,9 @@ export const registerRealtimeNotifier = (callback) => {
   }
 };
 
-const isEmailConfigured = () => {
-  return Boolean(
-    process.env.EMAIL_HOST &&
-      process.env.EMAIL_PORT &&
-      process.env.EMAIL_USER &&
-      process.env.EMAIL_PASSWORD
-  );
-};
-
-const createTransporter = () => {
-  if (!isEmailConfigured()) return null;
-  return nodemailer.createTransport({
-    host: process.env.EMAIL_HOST,
-    port: Number(process.env.EMAIL_PORT),
-    secure: Number(process.env.EMAIL_PORT) === 465,
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASSWORD,
-    },
-  });
-};
-
 /**
- * Create a persistent database notification and optionally dispatch email/realtime hooks.
+ * Create a persistent MongoDB notification and optionally invoke in-process realtime listeners.
+ * Core application notifications never depend on SMTP or third-party email services.
  */
 export const createNotification = async ({
   userId,
@@ -46,8 +28,6 @@ export const createNotification = async ({
   type = 'system',
   relatedId = undefined,
   relatedModel = undefined,
-  emailTo = null,
-  sendEmail = false,
 }) => {
   if (!userId) return null;
 
@@ -66,21 +46,6 @@ export const createNotification = async ({
       subscriber(notification);
     } catch {
       // Real-time failure must never block core API flow
-    }
-  }
-
-  // Optional email dispatch when SMTP credentials are configured
-  if (sendEmail && emailTo && isEmailConfigured()) {
-    try {
-      const transporter = createTransporter();
-      await transporter.sendMail({
-        from: process.env.EMAIL_FROM || process.env.EMAIL_USER,
-        to: emailTo,
-        subject: `[SurplusGuard] ${title}`,
-        text: message,
-      });
-    } catch {
-      // Email failure must never break database-backed notifications
     }
   }
 
@@ -146,8 +111,66 @@ export const processListingExpirations = async () => {
     await listing.save();
   }
 
+  // 3. Expire uncollected reservations (orders and donations) whose listing has expired
+  const allExpiredListingIds = await FoodListing.find({
+    status: 'expired',
+  }).distinct('_id');
+
+  let expiredReservationsCount = 0;
+  if (allExpiredListingIds.length > 0) {
+    const expiredOrders = await Order.find({
+      orderStatus: { $in: ['pending', 'confirmed', 'ready_for_pickup'] },
+      'items.foodListingId': { $in: allExpiredListingIds },
+    });
+
+    for (const order of expiredOrders) {
+      order.orderStatus = 'expired';
+      order.cancellationReason = 'Reservation expired after listing pickup deadline';
+      if (order.paymentStatus === 'paid') {
+        order.paymentStatus = 'refunded';
+        await Payment.updateMany(
+          { orderId: order._id, paymentStatus: 'paid' },
+          { paymentStatus: 'refunded' }
+        );
+      } else if (order.paymentStatus === 'pending') {
+        order.paymentStatus = 'cancelled';
+        await Payment.updateMany(
+          { orderId: order._id, paymentStatus: 'pending' },
+          { paymentStatus: 'cancelled' }
+        );
+      }
+      if (order.pickupSlotId) {
+        await PickupSlot.findOneAndUpdate(
+          { _id: order.pickupSlotId, bookedCount: { $gte: 1 } },
+          { $inc: { bookedCount: -1 } }
+        );
+      }
+      await order.save();
+      expiredReservationsCount += 1;
+    }
+
+    const expiredDonations = await DonationRequest.find({
+      status: { $in: ['pending', 'accepted', 'ready_for_pickup'] },
+      foodListingId: { $in: allExpiredListingIds },
+    });
+
+    for (const donation of expiredDonations) {
+      donation.status = 'expired';
+      donation.cancellationReason = 'Donation reservation expired after listing pickup deadline';
+      if (donation.pickupSlotId) {
+        await PickupSlot.findOneAndUpdate(
+          { _id: donation.pickupSlotId, bookedCount: { $gte: 1 } },
+          { $inc: { bookedCount: -1 } }
+        );
+      }
+      await donation.save();
+      expiredReservationsCount += 1;
+    }
+  }
+
   return {
     expiredCount: expiredCandidates.length,
     nearExpiryNotifiedCount: nearExpiryListings.length,
+    expiredReservationsCount,
   };
 };

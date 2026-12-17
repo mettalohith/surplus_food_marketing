@@ -2,8 +2,10 @@ import crypto from 'crypto';
 import User from '../models/User.js';
 import Restaurant from '../models/Restaurant.js';
 import { AppError, asyncHandler, sendSuccess } from '../utils/apiResponse.js';
-import { generateToken, setTokenCookie } from '../utils/generateToken.js';
+import { clearTokenCookie, generateToken, setTokenCookie } from '../utils/generateToken.js';
 import { createNotification } from '../utils/notificationHelper.js';
+import { isDemoModeEnabled } from '../utils/demoMode.js';
+import { recordActivity } from '../services/activityService.js';
 
 /**
  * Parse GeoJSON Point or [lng, lat] coordinates safely.
@@ -73,7 +75,15 @@ export const register = asyncHandler(async (req, res) => {
   }
 
   const parsedLocation = parseLocation(location);
-  const isAutoVerified = role === 'customer';
+  const demoMode = isDemoModeEnabled();
+  const isDemoAutoApprove = (role === 'restaurant' || role === 'ngo') && demoMode;
+  const isAutoVerified = role === 'customer' || isDemoAutoApprove;
+  const initialVerificationStatus =
+    role === 'customer'
+      ? 'verified'
+      : isDemoAutoApprove
+      ? 'demo_verified'
+      : 'pending';
 
   const userPayload = {
     name,
@@ -84,7 +94,8 @@ export const register = asyncHandler(async (req, res) => {
     address,
     location: parsedLocation,
     isVerified: isAutoVerified,
-    verificationStatus: isAutoVerified ? 'verified' : 'pending',
+    verificationStatus: initialVerificationStatus,
+    ...(demoMode && (role === 'restaurant' || role === 'ngo') ? { isDemo: true } : {}),
   };
 
   if (role === 'ngo') {
@@ -112,7 +123,14 @@ export const register = asyncHandler(async (req, res) => {
         phone,
         openingHours: openingHours || '09:00 AM - 10:00 PM',
         foodSafetyLicenseNumber,
-        verificationStatus: 'pending',
+        verificationStatus: isDemoAutoApprove ? 'demo_verified' : 'pending',
+        isDemo: Boolean(demoMode),
+        ...(isDemoAutoApprove
+          ? {
+              verificationNotes:
+                'Auto-approved via Demo Mode (prototype FSSAI format validation only).',
+            }
+          : {}),
       });
     } catch (err) {
       await User.findByIdAndDelete(user._id);
@@ -121,18 +139,32 @@ export const register = asyncHandler(async (req, res) => {
   }
 
   const token = generateToken(user);
-  setTokenCookie(res, token);
+  setTokenCookie(res, token, req);
+
+  await recordActivity({
+    entityType: restaurant ? 'restaurant' : user.role === 'ngo' ? 'ngo' : 'user',
+    entityId: restaurant ? restaurant._id : user._id,
+    actorId: user._id,
+    actorRole: user.role,
+    action: 'user.registered',
+    description: `${user.role} account registered (${user.verificationStatus})`,
+    newStatus: user.verificationStatus,
+    isDemo: Boolean(user.isDemo),
+  });
 
   return sendSuccess(
     res,
     201,
-    isAutoVerified
+    isDemoAutoApprove
+      ? 'Registration successful. Account enabled in Demo Mode.'
+      : isAutoVerified
       ? 'Registration successful'
       : 'Registration successful. Account is pending admin verification.',
     {
       user: user.toJSON(),
       restaurant,
       token,
+      demoMode,
     }
   );
 });
@@ -159,21 +191,32 @@ export const login = asyncHandler(async (req, res) => {
     restaurant = await Restaurant.findOne({ userId: user._id });
   }
 
+  user.lastLoginAt = new Date();
+  await user.save({ validateBeforeSave: false });
+
+  await recordActivity({
+    entityType: restaurant ? 'restaurant' : user.role === 'ngo' ? 'ngo' : 'user',
+    entityId: restaurant ? restaurant._id : user._id,
+    actorId: user._id,
+    actorRole: user.role,
+    action: 'user.login',
+    description: `${user.name} signed in as ${user.role}`,
+    isDemo: Boolean(user.isDemo),
+  });
+
   const token = generateToken(user);
-  setTokenCookie(res, token);
+  setTokenCookie(res, token, req);
 
   return sendSuccess(res, 200, 'Login successful', {
     user: user.toJSON(),
     restaurant,
     token,
+    demoMode: isDemoModeEnabled(),
   });
 });
 
-export const logout = asyncHandler(async (_req, res) => {
-  res.cookie('token', '', {
-    httpOnly: true,
-    expires: new Date(0),
-  });
+export const logout = asyncHandler(async (req, res) => {
+  clearTokenCookie(res, req);
 
   return sendSuccess(res, 200, 'Logged out successfully', {});
 });
@@ -187,6 +230,17 @@ export const getMe = asyncHandler(async (req, res) => {
   return sendSuccess(res, 200, 'Current user retrieved', {
     user: req.user.toJSON(),
     restaurant,
+    demoMode: isDemoModeEnabled(),
+  });
+});
+
+export const refreshSession = asyncHandler(async (req, res) => {
+  const token = generateToken(req.user);
+  setTokenCookie(res, token, req);
+
+  return sendSuccess(res, 200, 'Session token refreshed', {
+    token,
+    user: req.user.toJSON(),
   });
 });
 
@@ -216,8 +270,6 @@ export const forgotPassword = asyncHandler(async (req, res) => {
     title: 'Password Reset Requested',
     message: 'A password reset was requested for your SurplusGuard account.',
     type: 'system',
-    emailTo: user.email,
-    sendEmail: true,
   });
 
   const data = {};
@@ -247,6 +299,7 @@ export const resetPassword = asyncHandler(async (req, res) => {
   }
 
   user.password = newPassword;
+  user.tokenVersion = (user.tokenVersion || 0) + 1;
   user.resetPasswordToken = undefined;
   user.resetPasswordExpires = undefined;
   await user.save();

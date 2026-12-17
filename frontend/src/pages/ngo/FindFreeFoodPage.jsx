@@ -10,7 +10,7 @@ import foodService from '../../services/foodService';
 import { extractErrorMessage } from '../../services/api';
 
 export const FindFreeFoodPage = () => {
-  const { currentCoords, isFilteredByLocation, clearToAllLocations } = useLocationContext();
+  const { location, currentCoords, isFilteredByLocation, clearToAllLocations } = useLocationContext();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [minQuantity, setMinQuantity] = useState('');
@@ -18,6 +18,7 @@ export const FindFreeFoodPage = () => {
   const [pickupDeliveryOption, setPickupDeliveryOption] = useState('');
 
   const [listings, setListings] = useState([]);
+  const [usingGlobalFallback, setUsingGlobalFallback] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -44,8 +45,22 @@ export const FindFreeFoodPage = () => {
       }
 
       // Strictly fetch donation-type listings
-      const res = await foodService.getDonations(params);
-      setListings(res.data?.listings || []);
+      let res = await foodService.getDonations(params);
+      let nextListings = res.data?.listings || [];
+      let usedFallback = false;
+
+      if (isFilteredByLocation && nextListings.length === 0) {
+        const fallbackParams = { ...params };
+        delete fallbackParams.lng;
+        delete fallbackParams.lat;
+        delete fallbackParams.maxDistanceKm;
+        res = await foodService.getDonations(fallbackParams);
+        nextListings = res.data?.listings || [];
+        usedFallback = nextListings.length > 0;
+      }
+
+      setListings(nextListings);
+      setUsingGlobalFallback(usedFallback);
     } catch (err) {
       setError(extractErrorMessage(err, 'Unable to load free donation listings.'));
     } finally {
@@ -126,6 +141,22 @@ export const FindFreeFoodPage = () => {
       </section>
 
       <ErrorBanner message={error} onRetry={loadDonations} />
+
+      {usingGlobalFallback && (
+        <div className="bg-info-container text-on-info-container rounded-lg px-gutter-md py-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm text-body-sm">
+          <span>
+            No free donations found within 15 km of <strong>{location.label}</strong> — showing
+            available donations across all SurplusGuard cities.
+          </span>
+          <button
+            type="button"
+            onClick={clearToAllLocations}
+            className="font-label text-label-sm underline shrink-0"
+          >
+            Switch to All Locations
+          </button>
+        </div>
+      )}
 
       {loading ? (
         <LoadingSpinner label="Loading free food donations..." />

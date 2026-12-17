@@ -65,6 +65,19 @@ export const RestaurantDonationsPage = () => {
     }
   };
 
+  const handleHandedOver = async (id) => {
+    setActionLoading(true);
+    try {
+      await donationService.markHandedOver(id);
+      showToast('Handover confirmed! Waiting for NGO collection confirmation (or enter OTP).', 'success');
+      loadRequests();
+    } catch (err) {
+      showToast(extractErrorMessage(err, 'Unable to confirm handover.'), 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleReject = async () => {
     if (!rejectTarget) return;
     setActionLoading(true);
@@ -206,23 +219,43 @@ export const RestaurantDonationsPage = () => {
                     <button
                       type="button"
                       disabled={actionLoading}
+                      onClick={() => handleHandedOver(req._id)}
+                      className="px-gutter-md py-2 rounded border border-primary-forest text-primary-forest font-label text-label-md hover:bg-surface-container"
+                    >
+                      Confirm Handover
+                    </button>
+                    <button
+                      type="button"
+                      disabled={actionLoading}
                       onClick={() => setOtpTarget(req)}
                       className="px-gutter-md py-2 rounded bg-primary text-on-primary font-label text-label-md"
                     >
-                      Verify Collection
+                      Verify OTP
                     </button>
                   </>
                 )}
 
-                {req.status === 'ready_for_pickup' && (
-                  <button
-                    type="button"
-                    disabled={actionLoading}
-                    onClick={() => setOtpTarget(req)}
-                    className="px-gutter-md py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-on-primary-container"
-                  >
-                    Verify Collection
-                  </button>
+                {['ready_for_pickup', 'handed_over'].includes(req.status) && (
+                  <>
+                    {req.status === 'ready_for_pickup' && (
+                      <button
+                        type="button"
+                        disabled={actionLoading}
+                        onClick={() => handleHandedOver(req._id)}
+                        className="px-gutter-md py-2 rounded border border-primary-forest text-primary-forest font-label text-label-md hover:bg-surface-container"
+                      >
+                        Confirm Handover
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={actionLoading}
+                      onClick={() => setOtpTarget(req)}
+                      className="px-gutter-md py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-on-primary-container"
+                    >
+                      Verify OTP
+                    </button>
+                  </>
                 )}
               </div>
             </article>

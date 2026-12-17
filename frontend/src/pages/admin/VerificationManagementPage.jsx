@@ -76,12 +76,12 @@ export const VerificationManagementPage = () => {
       title="Verification Management"
       headerRight={
         <span className="px-2.5 py-1 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">
-          {totalCount} {statusFilter}
+          {totalCount} {statusFilter.replace('_', ' ')}
         </span>
       }
     >
       <div className="flex flex-wrap gap-gutter-sm border-b border-outline-variant pb-gutter-sm">
-        {['pending', 'verified', 'rejected'].map((st) => (
+        {['pending', 'demo_verified', 'verified', 'rejected'].map((st) => (
           <button
             key={st}
             type="button"
@@ -92,7 +92,7 @@ export const VerificationManagementPage = () => {
                 : 'bg-surface border border-outline-variant text-on-surface-variant'
             }`}
           >
-            {st}
+            {st.replace(/_/g, ' ')}
           </button>
         ))}
       </div>
@@ -190,7 +190,7 @@ export const VerificationManagementPage = () => {
                   </p>
                 </div>
                 <span className="px-2.5 py-1 rounded-full bg-surface-container font-label text-label-sm capitalize">
-                  {rest.verificationStatus}
+                  {rest.verificationStatus?.replace('_', ' ')}
                 </span>
               </div>
               <div className="bg-surface-container-low border border-outline-variant rounded p-gutter-md flex flex-wrap gap-gutter-md text-body-sm">

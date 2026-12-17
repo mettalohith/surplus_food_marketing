@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import imageMetadataSchema from './imageMetadataSchema.js';
 
 const foodListingSchema = new mongoose.Schema(
   {
@@ -23,6 +24,10 @@ const foodListingSchema = new mongoose.Schema(
     foodImage: {
       type: String,
       default: '',
+    },
+    foodImageMetadata: {
+      type: imageMetadataSchema,
+      default: undefined,
     },
     category: {
       type: String,
@@ -114,9 +119,25 @@ const foodListingSchema = new mongoose.Schema(
       type: Date,
       required: [true, 'Preparation date/time is required'],
     },
+    preparedAt: {
+      type: Date,
+    },
+    listedAt: {
+      type: Date,
+      default: Date.now,
+      immutable: true,
+    },
+    publishedAt: {
+      type: Date,
+      default: Date.now,
+      immutable: true,
+    },
     pickupStartTime: {
       type: Date,
       required: [true, 'Pickup start time is required'],
+    },
+    availableFrom: {
+      type: Date,
     },
     pickupDeadline: {
       type: Date,
@@ -124,13 +145,24 @@ const foodListingSchema = new mongoose.Schema(
       index: true,
       validate: {
         validator: function (val) {
-          if (this.isNew) {
+          if (this.isNew && !this.isDemo) {
             return val instanceof Date && val.getTime() > Date.now();
           }
-          return true;
+          return val instanceof Date;
         },
         message: 'Pickup deadline must be in the future when publishing',
       },
+    },
+    expiresAt: {
+      type: Date,
+      index: true,
+    },
+    bestBefore: {
+      type: Date,
+    },
+    lastUpdatedAt: {
+      type: Date,
+      default: Date.now,
     },
     storageInstructions: {
       type: String,
@@ -196,10 +228,40 @@ const foodListingSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['available', 'partially_reserved', 'reserved', 'paused', 'completed', 'expired', 'removed'],
+      enum: [
+        'available',
+        'partially_reserved',
+        'reserved',
+        'paused',
+        'suspended',
+        'completed',
+        'expired',
+        'removed',
+      ],
       default: 'available',
       index: true,
     },
+    suspendedReason: {
+      type: String,
+      trim: true,
+    },
+    suspendedAt: {
+      type: Date,
+    },
+    suspendedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    auditHistory: [
+      {
+        action: { type: String, required: true },
+        actorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        actorRole: { type: String, default: 'system' },
+        summary: { type: String, default: '' },
+        changes: { type: mongoose.Schema.Types.Mixed },
+        timestamp: { type: Date, default: Date.now },
+      },
+    ],
     expirationNotified: {
       type: Boolean,
       default: false,
@@ -226,11 +288,38 @@ const foodListingSchema = new mongoose.Schema(
 foodListingSchema.index({ location: '2dsphere' });
 foodListingSchema.index({ foodName: 'text', description: 'text' });
 
+foodListingSchema.pre('validate', function () {
+  if (!this.preparedAt && this.preparationDateTime) {
+    this.preparedAt = this.preparationDateTime;
+  } else if (!this.preparationDateTime && this.preparedAt) {
+    this.preparationDateTime = this.preparedAt;
+  }
+  if (!this.availableFrom && this.pickupStartTime) {
+    this.availableFrom = this.pickupStartTime;
+  } else if (!this.pickupStartTime && this.availableFrom) {
+    this.pickupStartTime = this.availableFrom;
+  }
+  if (!this.expiresAt && this.pickupDeadline) {
+    this.expiresAt = this.pickupDeadline;
+  } else if (!this.pickupDeadline && this.expiresAt) {
+    this.pickupDeadline = this.expiresAt;
+  }
+  if (!this.publishedAt && this.listedAt) {
+    this.publishedAt = this.listedAt;
+  }
+  if (!this.bestBefore && this.pickupDeadline) {
+    this.bestBefore = this.pickupDeadline;
+  }
+  if (!this.isModified('lastUpdatedAt')) {
+    this.lastUpdatedAt = new Date();
+  }
+});
+
 /**
  * Recompute listing status from current quantities and deadline (never auto-extends deadline).
  */
 foodListingSchema.methods.syncStatus = function () {
-  if (this.status === 'removed' || this.status === 'expired') {
+  if (this.status === 'removed' || this.status === 'expired' || this.status === 'suspended') {
     return this.status;
   }
   if (this.pickupDeadline && this.pickupDeadline.getTime() <= Date.now()) {

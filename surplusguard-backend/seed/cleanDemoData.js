@@ -1,4 +1,3 @@
-import 'dotenv/config';
 import mongoose from 'mongoose';
 import connectDB from '../config/db.js';
 import User from '../models/User.js';
@@ -44,13 +43,16 @@ export const cleanDemoData = async () => {
 
   const summary = {};
   for (const [label, Model] of DEMO_MODELS) {
-    const res = await Model.deleteMany({ isDemo: true });
+    // Preserve admin accounts cleanly even when tagged isDemo: true
+    const filter = Model === User ? { isDemo: true, role: { $ne: 'admin' } } : { isDemo: true };
+    const res = await Model.deleteMany(filter);
     summary[label] = res.deletedCount || 0;
   }
   return summary;
 };
 
 const runCli = async () => {
+  await import('dotenv/config');
   await connectDB();
   console.log('Cleaning SurplusGuard demo records (isDemo: true only)...');
   const summary = await cleanDemoData();

@@ -10,6 +10,7 @@ import {
   getDonationFood,
   getMyFoodListings,
   togglePauseFoodListing,
+  getPublicImpact,
 } from '../controllers/foodController.js';
 import { protect, optionalAuth } from '../middleware/authMiddleware.js';
 import { authorize, requireVerifiedAccount } from '../middleware/roleMiddleware.js';
@@ -19,6 +20,7 @@ import { createFoodValidator, updateFoodValidator } from '../validators/foodVali
 
 const router = express.Router();
 
+router.get('/public-impact', getPublicImpact);
 router.get('/nearby', optionalAuth, getNearbyFood);
 router.get('/discounted', optionalAuth, getDiscountedFood);
 router.get('/donations', optionalAuth, getDonationFood);

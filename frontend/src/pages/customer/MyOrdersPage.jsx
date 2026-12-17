@@ -6,10 +6,13 @@ import ErrorBanner from '../../components/ErrorBanner';
 import EmptyState from '../../components/EmptyState';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import ImageUploader from '../../components/ImageUploader';
+import { Modal, StatusBadge } from '../../components/ui';
+import ActivityTimeline from '../../components/ActivityTimeline';
 import orderService from '../../services/orderService';
 import reviewService from '../../services/reviewService';
 import complaintService from '../../services/complaintService';
 import marketplacePlusService from '../../services/marketplacePlusService';
+import activityService from '../../services/activityService';
 import { useToast } from '../../context/ToastContext';
 import { extractErrorMessage } from '../../services/api';
 import { formatCurrency, formatDateTime } from '../../utils/formatters';
@@ -35,6 +38,24 @@ export const MyOrdersPage = () => {
   const [cancelTarget, setCancelTarget] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
+
+  // Timeline modal
+  const [timelineOrder, setTimelineOrder] = useState(null);
+  const [timelineItems, setTimelineItems] = useState([]);
+  const [timelineLoading, setTimelineLoading] = useState(false);
+
+  const openOrderTimeline = async (order) => {
+    setTimelineOrder(order);
+    setTimelineLoading(true);
+    try {
+      const res = await activityService.getTimeline({ entityType: 'order', entityId: order._id });
+      setTimelineItems(res.data?.activities || []);
+    } catch {
+      setTimelineItems([]);
+    } finally {
+      setTimelineLoading(false);
+    }
+  };
 
   // Review modal
   const [reviewOrder, setReviewOrder] = useState(null);
@@ -72,7 +93,7 @@ export const MyOrdersPage = () => {
     return {
       active: orders.filter((o) => ['pending', 'confirmed', 'ready_for_pickup'].includes(o.orderStatus)),
       completed: orders.filter((o) => o.orderStatus === 'completed'),
-      cancelled: orders.filter((o) => ['cancelled', 'rejected'].includes(o.orderStatus)),
+      cancelled: orders.filter((o) => ['cancelled', 'rejected', 'expired'].includes(o.orderStatus)),
     };
   }, [orders]);
 
@@ -247,16 +268,8 @@ export const MyOrdersPage = () => {
                     <span className="font-mono text-mono-md text-on-surface font-semibold">
                       {order.orderId}
                     </span>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full font-label text-label-sm capitalize ${
-                        STATUS_BADGE[order.orderStatus] || 'bg-surface-container text-on-surface'
-                      }`}
-                    >
-                      {order.orderStatus.replace(/_/g, ' ')}
-                    </span>
-                    <span className="text-body-sm text-on-surface-variant capitalize">
-                      Payment: {order.paymentStatus}
-                    </span>
+                    <StatusBadge status={order.orderStatus} />
+                    <StatusBadge status={order.paymentStatus} label={`Payment: ${order.paymentStatus}`} />
                   </div>
                   <h2 className="font-headline text-title-lg text-on-surface">
                     {order.restaurantId?.restaurantName || 'Partner Restaurant'}
@@ -265,9 +278,42 @@ export const MyOrdersPage = () => {
                     {order.items.map((i) => `${i.quantity} × ${i.foodNameSnapshot}`).join(', ')}
                   </p>
                   <p className="text-body-sm text-on-surface-variant">
-                    Placed {formatDateTime(order.createdAt)} • OTP:{' '}
-                    <strong className="font-mono text-primary">{order.pickupCode}</strong>
+                    Ordered {formatDateTime(order.requestedAt || order.orderedAt || order.createdAt)}
+                    {order.approvedAt && ` • Approved ${formatDateTime(order.approvedAt)}`}
+                    {(order.pickedUpAt || order.completedAt) &&
+                      ` • Collected & Completed ${formatDateTime(order.pickedUpAt || order.completedAt)}`}
+                    {order.cancelledAt && ` • Cancelled ${formatDateTime(order.cancelledAt)}`}
                   </p>
+                  {!['cancelled', 'rejected', 'expired'].includes(order.orderStatus) && (
+                    <div
+                      aria-label="Order progress"
+                      className="flex flex-wrap items-center gap-1.5 pt-1 text-label-sm"
+                    >
+                      {[
+                        { label: 'Placed', done: true },
+                        { label: 'Accepted', done: ['confirmed', 'ready_for_pickup', 'completed'].includes(order.orderStatus) },
+                        { label: 'Ready', done: ['ready_for_pickup', 'completed'].includes(order.orderStatus) },
+                        { label: 'Completed', done: order.orderStatus === 'completed' },
+                      ].map((step, idx, arr) => (
+                        <span key={step.label} className="inline-flex items-center gap-1.5">
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-label ${
+                              step.done
+                                ? 'bg-success-container text-on-success-container'
+                                : 'bg-surface-container text-on-surface-variant'
+                            }`}
+                          >
+                            {step.label}
+                          </span>
+                          {idx < arr.length - 1 && (
+                            <span className="text-on-surface-variant" aria-hidden="true">
+                              →
+                            </span>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex sm:flex-col items-center sm:items-end justify-between gap-gutter-sm">
@@ -301,6 +347,14 @@ export const MyOrdersPage = () => {
                         Rate &amp; Review
                       </button>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() => openOrderTimeline(order)}
+                      className="px-gutter-md py-2 rounded border border-outline-variant text-on-surface font-label text-label-sm hover:bg-surface-container"
+                    >
+                      Timeline
+                    </button>
 
                     <button
                       type="button"
@@ -450,6 +504,14 @@ export const MyOrdersPage = () => {
           </form>
         </div>
       )}
+      <Modal
+        open={Boolean(timelineOrder)}
+        onClose={() => setTimelineOrder(null)}
+        title={`Order Timeline — ${timelineOrder?.orderId || ''}`}
+        subtitle="Backend-recorded UTC events formatted in local Asia/Kolkata time"
+      >
+        <ActivityTimeline items={timelineItems} loading={timelineLoading} title="" />
+      </Modal>
     </CustomerLayout>
   );
 };

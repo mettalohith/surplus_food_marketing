@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import ngoService from '../../services/ngoService';
 import donationService from '../../services/donationService';
+import { uploadImageToCloudinary } from '../../services/uploadService';
 import { extractErrorMessage, resolveAssetUrl } from '../../services/api';
 import { formatDateTime } from '../../utils/formatters';
 
@@ -41,7 +42,15 @@ export const NgoProfilePage = () => {
       fd.append('contactPerson', form.contactPerson);
       fd.append('phone', form.phone);
       fd.append('address', form.address);
-      if (imageFile) fd.append('profileImage', imageFile);
+      if (imageFile) {
+        const uploaded = await uploadImageToCloudinary(imageFile, 'surplusguard/profiles');
+        if (uploaded.fallbackToMultipart) {
+          fd.append('profileImage', imageFile);
+        } else {
+          fd.append('profileImage', uploaded.url);
+          fd.append('profileImageMetadata', JSON.stringify(uploaded.metadata));
+        }
+      }
 
       await ngoService.updateProfile(fd);
       await refreshUser();
@@ -84,14 +93,22 @@ export const NgoProfilePage = () => {
 
         <span
           className={`px-3 py-1 rounded-full font-label text-label-sm capitalize ${
-            user?.verificationStatus === 'verified'
+            ['verified', 'demo_verified'].includes(user?.verificationStatus)
               ? 'bg-success-container text-on-success-container'
               : 'bg-warning-container text-on-warning-container'
           }`}
         >
-          {user?.verificationStatus || 'pending'}
+          {user?.verificationStatus === 'demo_verified'
+            ? 'Demo Verified (DEMO)'
+            : user?.verificationStatus || 'pending'}
         </span>
       </div>
+      {user?.ngoDetails?.description && (
+        <div className="bg-surface border border-outline-variant rounded-lg p-gutter-md text-body-sm text-on-surface-variant">
+          <strong className="text-on-surface">Organization Mission:</strong>{' '}
+          {user.ngoDetails.description}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
         <form

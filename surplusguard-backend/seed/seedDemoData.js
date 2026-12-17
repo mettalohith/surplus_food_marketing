@@ -1,4 +1,3 @@
-import 'dotenv/config';
 import fs from 'fs';
 import path from 'path';
 import mongoose from 'mongoose';
@@ -19,8 +18,12 @@ import Conversation from '../models/Conversation.js';
 import ChatMessage from '../models/ChatMessage.js';
 import { generateBusinessId, generatePickupCode } from '../utils/generatePickupCode.js';
 import { cleanDemoData } from './cleanDemoData.js';
+import { seedMultiCityDemo } from './seedMultiCityDemo.js';
+import { bootstrapAdmin } from '../scripts/bootstrapAdmin.js';
+import { buildDemoFoodSchedule } from '../utils/demoTimestamps.js';
+import ActivityHistory from '../models/ActivityHistory.js';
 
-const DEMO_PASSWORD = process.env.DEMO_SEED_PASSWORD || 'DemoPass@123';
+const DEMO_PASSWORD = () => process.env.DEMO_SEED_PASSWORD || 'DemoPass@123';
 
 const hoursFromNow = (h) => new Date(Date.now() + h * 60 * 60 * 1000);
 const hoursAgo = (h) => new Date(Date.now() - h * 60 * 60 * 1000);
@@ -68,6 +71,9 @@ const VIJAYAWADA_AREAS = {
   bhavanipuram: { area: 'Bhavanipuram, Vijayawada, AP', coords: [80.5945, 16.5262] },
   labbipet: { area: 'Labbipet, Vijayawada, AP', coords: [80.647, 16.504] },
   suryaraopet: { area: 'Suryaraopet, Vijayawada, AP', coords: [80.6412, 16.5112] },
+  guntur: { area: 'Brodipet, Guntur, AP', coords: [80.4365, 16.3067] },
+  mangalagiri: { area: 'Main Road, Mangalagiri, AP', coords: [80.568, 16.4307] },
+  tenali: { area: 'Morrispet, Tenali, AP', coords: [80.6444, 16.243] },
 };
 
 const RESTAURANT_SPECS = [
@@ -412,69 +418,86 @@ const CUSTOMER_SPECS = [
 
 const NGO_SPECS = [
   {
-    name: 'Helping Hands Foundation',
-    email: 'demo.ngo1@surplusguard.in',
+    name: "Hope Children's Home",
+    email: 'hope@surplusguard.in',
     phone: '+91-9000030001',
-    loc: VIJAYAWADA_AREAS.benzCircle,
-    address: 'Lane 3, Benz Circle, Vijayawada, AP (Capacity: 180 meals/day)',
-    orgType: 'ngo',
-    reg: 'AP-NGO-DEMO-2021-01',
-    contact: 'Madhavi Devi',
+    loc: VIJAYAWADA_AREAS.suryaraopet,
+    address: 'Suryaraopet West, Vijayawada, AP',
+    description:
+      'Residential care and nutritious daily dining support for 120+ orphaned and vulnerable children in Vijayawada.',
+    orgType: 'orphanage',
+    reg: 'AP-ORP-DEMO-2020-01',
+    contact: 'Ramesh Babu',
+    color: '#16865A',
     verified: true,
   },
   {
-    name: 'Hope Children Home',
-    email: 'demo.ngo2@surplusguard.in',
+    name: 'Akshaya Foundation',
+    email: 'akshaya@surplusguard.in',
     phone: '+91-9000030002',
-    loc: VIJAYAWADA_AREAS.suryaraopet,
-    address: 'Suryaraopet West, Vijayawada, AP (Capacity: 120 children)',
-    orgType: 'orphanage',
-    reg: 'AP-ORP-DEMO-2020-02',
-    contact: 'Ramesh Babu',
+    loc: VIJAYAWADA_AREAS.guntur,
+    address: '3rd Line Brodipet, Guntur, AP',
+    description:
+      'Daily hunger-relief organization redistributing hygienic surplus meals to low-income families across Guntur.',
+    orgType: 'ngo',
+    reg: 'AP-NGO-DEMO-2021-02',
+    contact: 'Latha Kumari',
+    color: '#123B2A',
+    verified: true,
+  },
+  {
+    name: 'Care & Share Trust',
+    email: 'careshare@surplusguard.in',
+    phone: '+91-9000030003',
+    loc: VIJAYAWADA_AREAS.benzCircle,
+    address: 'Lane 3, Benz Circle, Vijayawada, AP',
+    description:
+      'Non-profit charitable trust coordinating surplus food rescue vans for senior shelters and street outreach.',
+    orgType: 'charity',
+    reg: 'AP-CHR-DEMO-2022-03',
+    contact: 'Joseph Kiran',
+    color: '#15803D',
+    verified: true,
+  },
+  {
+    name: 'Food For Everyone',
+    email: 'foodforeveryone@surplusguard.in',
+    phone: '+91-9000030004',
+    loc: VIJAYAWADA_AREAS.mangalagiri,
+    address: 'Main Bazaar Road, Mangalagiri, AP',
+    description:
+      'Community kitchen collecting fresh hotel and catering surplus to serve daily-wage earners in Mangalagiri.',
+    orgType: 'community_kitchen',
+    reg: 'AP-KIT-DEMO-2023-04',
+    contact: 'Madhavi Devi',
+    color: '#0F766E',
     verified: true,
   },
   {
     name: 'Annapurna Seva Trust',
-    email: 'demo.ngo3@surplusguard.in',
-    phone: '+91-9000030003',
-    loc: VIJAYAWADA_AREAS.governorpet,
-    address: 'Temple Street, Governorpet, Vijayawada, AP (Capacity: 250 beneficiaries)',
-    orgType: 'community_kitchen',
-    reg: 'AP-TRU-DEMO-2019-03',
-    contact: 'Saraswati Amma',
-    verified: true,
-  },
-  {
-    name: 'Smile Care Foundation',
-    email: 'demo.ngo4@surplusguard.in',
-    phone: '+91-9000030004',
-    loc: VIJAYAWADA_AREAS.patamata,
-    address: 'Kranthi Nagar, Patamata, Vijayawada, AP (Capacity: 140 beneficiaries)',
-    orgType: 'charity',
-    reg: 'AP-CHR-DEMO-2022-04',
-    contact: 'Joseph Kiran',
-    verified: true,
-  },
-  {
-    name: 'Akshaya Food Support',
-    email: 'demo.ngo5@surplusguard.in',
+    email: 'annapurna@surplusguard.in',
     phone: '+91-9000030005',
-    loc: VIJAYAWADA_AREAS.kanuru,
-    address: 'Vasantha Nagar, Kanuru, Vijayawada, AP (Capacity: 200 meals/day)',
+    loc: VIJAYAWADA_AREAS.tenali,
+    address: 'Temple Street, Morrispet, Tenali, AP',
+    description:
+      'Volunteer-led seva trust delivering wholesome hot meals to elderly homes and hospitals in Tenali.',
     orgType: 'ngo',
-    reg: 'AP-NGO-DEMO-2023-05',
-    contact: 'Latha Kumari',
+    reg: 'AP-TRU-DEMO-2019-05',
+    contact: 'Saraswati Amma',
+    color: '#B45309',
     verified: true,
   },
   {
     name: 'Navajeevan Care Shelter',
-    email: 'demo.ngo6@surplusguard.in',
+    email: 'pending.ngo@surplusguard.in',
     phone: '+91-9000030006',
     loc: VIJAYAWADA_AREAS.autoNagar,
-    address: 'Block C, Auto Nagar, Vijayawada, AP (Pending Verification)',
+    address: 'Block C, Auto Nagar, Vijayawada, AP',
+    description: 'Night shelter undergoing administrative document verification.',
     orgType: 'shelter',
     reg: 'AP-SHL-DEMO-2026-06',
     contact: 'Prakash Varma',
+    color: '#475569',
     verified: false,
   },
 ];
@@ -503,59 +526,66 @@ export const seedDemoData = async ({ refresh = false } = {}) => {
     throw new Error('Refusing demo seeding in production without ALLOW_DEMO_SEED_IN_PROD=true.');
   }
 
-  await connectDB();
+  if (mongoose.connection.readyState !== 1) {
+    await connectDB();
+  }
 
-  const existingDemoUsers = await User.countDocuments({ isDemo: true });
+  // Always preserve / ensure the dedicated Admin account cleanly
+  const adminBootstrap = await bootstrapAdmin();
+  const adminUser =
+    (await User.findOne({ email: adminBootstrap.email, role: 'admin' })) ||
+    (await User.findOne({ role: 'admin' }));
+
+  const existingDemoRestaurants = await Restaurant.countDocuments({ isDemo: true });
+  const existingDemoNgos = await User.countDocuments({ role: 'ngo', isDemo: true });
   const existingDemoListings = await FoodListing.countDocuments({ isDemo: true });
 
-  if ((existingDemoUsers > 0 || existingDemoListings > 0) && !refresh) {
+  if (existingDemoRestaurants >= 8 && existingDemoNgos >= 5 && existingDemoListings > 0 && !refresh) {
     console.log(
-      `Demo data already present (${existingDemoUsers} demo users, ${existingDemoListings} demo listings). Skipping duplicate creation.`
+      `Demo data already present (${existingDemoRestaurants} demo restaurants, ${existingDemoNgos} demo NGOs, ${existingDemoListings} demo listings). Skipping duplicate creation.`
     );
-    console.log('Run `npm run seed:demo:clean && npm run seed:demo` (or pass `--refresh`) to recreate fresh demo records.');
-    return { skipped: true };
+    return { skipped: true, adminBootstrap };
   }
 
   if (refresh) {
-    console.log('Refreshing existing demo records (only isDemo: true)...');
+    console.log('Refreshing existing demo records (only non-admin isDemo: true)...');
     await cleanDemoData();
   }
 
-  // 1. Ensure Demo Admin Account
-  const adminUser = await User.create({
-    name: 'SurplusGuard Demo Admin',
-    email: 'demo.admin@surplusguard.in',
-    phone: '+91-9000000001',
-    password: DEMO_PASSWORD,
-    role: 'admin',
-    address: 'MG Road, Labbipet, Vijayawada, AP',
-    location: { type: 'Point', coordinates: VIJAYAWADA_AREAS.labbipet.coords },
-    isVerified: true,
-    verificationStatus: 'verified',
-    isDemo: true,
-  });
-
-  // 2. Create 16 Restaurant Users + Profiles (15 verified + 1 pending)
+  // Re-fetch or create demo restaurants idempotently (tagged demo_verified for Demo Mode transparency)
   const restaurantOwners = [];
   const restaurants = [];
 
   for (let i = 0; i < RESTAURANT_SPECS.length; i += 1) {
     const spec = RESTAURANT_SPECS[i];
-    const isVerified = spec.verificationStatus !== 'pending';
-    const ownerUser = await User.create({
-      name: spec.owner,
-      email: `demo.rest${i + 1}@surplusguard.in`,
-      phone: spec.phone,
-      password: DEMO_PASSWORD,
-      role: 'restaurant',
-      address: spec.address,
-      location: { type: 'Point', coordinates: spec.loc.coords },
-      profileImage: ensureRestaurantEmblem(spec.name, spec.color),
-      isVerified,
-      verificationStatus: isVerified ? 'verified' : 'pending',
-      isDemo: true,
-    });
-    restaurantOwners.push(ownerUser);
+    const isEnabledDemo = spec.verificationStatus !== 'pending';
+    const ownerEmail = `demo.rest${i + 1}@surplusguard.in`;
+    const existingOwner = await User.findOne({ email: ownerEmail });
+    if (existingOwner) {
+      restaurantOwners.push(existingOwner);
+      const existingRest = await Restaurant.findOne({ userId: existingOwner._id });
+      if (existingRest) {
+        restaurants.push(existingRest);
+        continue;
+      }
+    }
+
+    const ownerUser =
+      existingOwner ||
+      (await User.create({
+        name: spec.owner,
+        email: ownerEmail,
+        phone: spec.phone,
+        password: DEMO_PASSWORD(),
+        role: 'restaurant',
+        address: spec.address,
+        location: { type: 'Point', coordinates: spec.loc.coords },
+        profileImage: ensureRestaurantEmblem(spec.name, spec.color),
+        isVerified: isEnabledDemo,
+        verificationStatus: isEnabledDemo ? 'demo_verified' : 'pending',
+        isDemo: true,
+      }));
+    if (!existingOwner) restaurantOwners.push(ownerUser);
 
     const restaurantDoc = await Restaurant.create({
       userId: ownerUser._id,
@@ -568,7 +598,10 @@ export const seedDemoData = async ({ refresh = false } = {}) => {
       phone: spec.phone,
       openingHours: spec.hours,
       foodSafetyLicenseNumber: spec.license,
-      verificationStatus: isVerified ? 'verified' : 'pending',
+      verificationStatus: isEnabledDemo ? 'demo_verified' : 'pending',
+      verificationNotes: isEnabledDemo
+        ? 'Seeded prototype demo restaurant (Demo Mode enabled).'
+        : 'Awaiting administrator verification.',
       profileImage: ensureRestaurantEmblem(spec.name, spec.color),
       documents: [`${spec.license}.pdf`],
       rating: 0,
@@ -578,61 +611,73 @@ export const seedDemoData = async ({ refresh = false } = {}) => {
     restaurants.push(restaurantDoc);
   }
 
-  const verifiedRestaurants = restaurants.filter((r) => r.verificationStatus === 'verified');
+  const verifiedRestaurants = restaurants.filter((r) =>
+    ['verified', 'demo_verified'].includes(r.verificationStatus)
+  );
 
-  // 3. Create 10 Demo Customers + Food Preferences
+  // 3. Create 10 Demo Customers + Food Preferences (idempotent by email)
   const customers = [];
   for (const spec of CUSTOMER_SPECS) {
-    const cust = await User.create({
-      name: spec.name,
-      email: spec.email,
-      phone: spec.phone,
-      password: DEMO_PASSWORD,
-      role: 'customer',
-      address: spec.loc.area,
-      location: { type: 'Point', coordinates: spec.loc.coords },
-      isVerified: true,
-      verificationStatus: 'verified',
-      isDemo: true,
-    });
+    const existingCust = await User.findOne({ email: spec.email });
+    const cust =
+      existingCust ||
+      (await User.create({
+        name: spec.name,
+        email: spec.email,
+        phone: spec.phone,
+        password: DEMO_PASSWORD(),
+        role: 'customer',
+        address: spec.loc.area,
+        location: { type: 'Point', coordinates: spec.loc.coords },
+        isVerified: true,
+        verificationStatus: 'verified',
+        isDemo: true,
+      }));
     customers.push(cust);
 
-    await UserFoodPreference.create({
-      userId: cust._id,
-      dietaryPreference: spec.diet,
-      maxBudget: spec.budget,
-      preferredCategories: spec.cats,
-      maxDistanceKm: 15,
-      preferredLanguage: 'en',
-      isDemo: true,
-    });
+    if (!existingCust) {
+      await UserFoodPreference.create({
+        userId: cust._id,
+        dietaryPreference: spec.diet,
+        maxBudget: spec.budget,
+        preferredCategories: spec.cats,
+        maxDistanceKm: 15,
+        preferredLanguage: 'en',
+        isDemo: true,
+      });
+    }
   }
 
-  // 4. Create 6 Demo NGO Accounts (5 verified + 1 pending)
+  // 4. Create 6 Realistic NGO Accounts (5 active demo_verified across Vijayawada/Guntur/Mangalagiri/Tenali + 1 pending)
   const ngos = [];
   for (const spec of NGO_SPECS) {
-    const ngo = await User.create({
-      name: spec.name,
-      email: spec.email,
-      phone: spec.phone,
-      password: DEMO_PASSWORD,
-      role: 'ngo',
-      address: spec.address,
-      location: { type: 'Point', coordinates: spec.loc.coords },
-      isVerified: spec.verified,
-      verificationStatus: spec.verified ? 'verified' : 'pending',
-      ngoDetails: {
-        organizationName: spec.name,
-        organizationType: spec.orgType,
-        registrationNumber: spec.reg,
-        contactPerson: spec.contact,
-        documents: [`${spec.reg}.pdf`],
-      },
-      isDemo: true,
-    });
+    const existingNgo = await User.findOne({ email: spec.email });
+    const ngo =
+      existingNgo ||
+      (await User.create({
+        name: spec.name,
+        email: spec.email,
+        phone: spec.phone,
+        password: DEMO_PASSWORD(),
+        role: 'ngo',
+        address: spec.address,
+        location: { type: 'Point', coordinates: spec.loc.coords },
+        profileImage: ensureRestaurantEmblem(spec.name, spec.color || '#16865A'),
+        isVerified: spec.verified,
+        verificationStatus: spec.verified ? 'demo_verified' : 'pending',
+        ngoDetails: {
+          organizationName: spec.name,
+          organizationType: spec.orgType,
+          registrationNumber: spec.reg,
+          contactPerson: spec.contact,
+          description: spec.description,
+          documents: [`${spec.reg}.pdf`],
+        },
+        isDemo: true,
+      }));
     ngos.push(ngo);
   }
-  const verifiedNgos = ngos.filter((n) => n.isVerified);
+  const verifiedNgos = ngos.filter((n) => ['verified', 'demo_verified'].includes(n.verificationStatus));
 
   // 5. Pickup Slots for verified restaurants (2 slots per verified restaurant = 30 slots)
   const pickupSlotsByRest = new Map();
@@ -672,6 +717,12 @@ export const seedDemoData = async ({ refresh = false } = {}) => {
   for (let i = 0; i < DISCOUNTED_DISH_SPECS.length; i += 1) {
     const item = DISCOUNTED_DISH_SPECS[i];
     const rest = verifiedRestaurants[item.restIdx % verifiedRestaurants.length];
+    const schedule = buildDemoFoodSchedule({
+      foodName: item.foodName,
+      category: item.category,
+      index: i,
+      isExpiredSample: false,
+    });
     const listing = await FoodListing.create({
       restaurantId: rest._id,
       foodName: item.foodName,
@@ -685,16 +736,14 @@ export const seedDemoData = async ({ refresh = false } = {}) => {
       quantityReserved: 0,
       quantityCompleted: 0,
       quantityUnit: item.unit,
-      preparationDateTime: hoursAgo(1.5 + (i % 3) * 0.5),
-      pickupStartTime: new Date(),
-      pickupDeadline: hoursFromNow(72 + (i % 24)),
+      ...schedule,
       storageInstructions:
         item.category === 'bakery' || item.category === 'snacks'
           ? 'Store in a cool dry container and consume within pickup window.'
           : 'Keep warm above 60°C or refrigerate below 5°C immediately after pickup.',
       ingredients: item.ingredients,
       allergens: item.allergens,
-      foodSafetyDeclaration: safetyDecl,
+      foodSafetyDeclaration: { ...safetyDecl, declaredAt: schedule.listedAt },
       isMysteryBox: Boolean(item.isMysteryBox),
       estimatedContents: item.estimatedContents || [],
       location: rest.location,
@@ -704,10 +753,50 @@ export const seedDemoData = async ({ refresh = false } = {}) => {
     discountedListings.push(listing);
   }
 
+  // Add 2 clearly marked expired demo listings so UI Expired badges & purchase blocks are demonstrable
+  for (let eIdx = 0; eIdx < 2; eIdx += 1) {
+    const spec = DISCOUNTED_DISH_SPECS[eIdx];
+    const rest = verifiedRestaurants[(eIdx + 2) % verifiedRestaurants.length];
+    const expiredSchedule = buildDemoFoodSchedule({
+      foodName: spec.foodName,
+      category: spec.category,
+      index: 100 + eIdx,
+      isExpiredSample: true,
+    });
+    await FoodListing.create({
+      restaurantId: rest._id,
+      foodName: `${spec.foodName} (Earlier Batch)`,
+      description: spec.desc,
+      foodImage: `/demo-food/${spec.slug}.jpg`,
+      category: spec.category,
+      listingType: 'discounted',
+      originalPrice: spec.orig,
+      discountedPrice: spec.disc,
+      quantityAvailable: 4,
+      quantityReserved: 0,
+      quantityCompleted: 0,
+      quantityUnit: spec.unit,
+      ...expiredSchedule,
+      storageInstructions: 'Pickup window ended for this earlier batch.',
+      ingredients: spec.ingredients,
+      allergens: spec.allergens,
+      foodSafetyDeclaration: { ...safetyDecl, declaredAt: expiredSchedule.listedAt },
+      location: rest.location,
+      status: 'expired',
+      isDemo: true,
+    });
+  }
+
   const donationListings = [];
   for (let i = 0; i < DONATION_DISH_SPECS.length; i += 1) {
     const item = DONATION_DISH_SPECS[i];
     const rest = verifiedRestaurants[item.restIdx % verifiedRestaurants.length];
+    const schedule = buildDemoFoodSchedule({
+      foodName: item.foodName,
+      category: item.category,
+      index: 40 + i,
+      isExpiredSample: false,
+    });
     const listing = await FoodListing.create({
       restaurantId: rest._id,
       foodName: item.foodName,
@@ -721,13 +810,11 @@ export const seedDemoData = async ({ refresh = false } = {}) => {
       quantityReserved: 0,
       quantityCompleted: 0,
       quantityUnit: item.unit,
-      preparationDateTime: hoursAgo(1 + (i % 2) * 0.5),
-      pickupStartTime: new Date(),
-      pickupDeadline: hoursFromNow(72 + (i % 24)),
+      ...schedule,
       storageInstructions: 'Transport in covered food-grade containers and inspect before serving.',
       ingredients: item.ingredients,
       allergens: item.allergens,
-      foodSafetyDeclaration: safetyDecl,
+      foodSafetyDeclaration: { ...safetyDecl, declaredAt: schedule.listedAt },
       intendedRecipientType: item.recipient,
       pickupDeliveryOption: i % 3 === 0 ? 'flexible' : 'ngo_pickup',
       location: rest.location,
@@ -791,6 +878,7 @@ export const seedDemoData = async ({ refresh = false } = {}) => {
     listing.syncStatus();
     await listing.save();
 
+    const requestedAt = hoursAgo(2 + (plan.idx % 8));
     const order = await Order.create({
       orderId: generateBusinessId('ORD'),
       customerId: customer._id,
@@ -812,24 +900,44 @@ export const seedDemoData = async ({ refresh = false } = {}) => {
       paymentStatus,
       orderStatus: plan.status,
       cancellationReason,
+      orderedAt: requestedAt,
+      requestedAt,
+      scheduledAt: hoursFromNow(2),
+      approvedAt: ['confirmed', 'ready_for_pickup', 'completed'].includes(plan.status)
+        ? new Date(requestedAt.getTime() + 12 * 60000)
+        : undefined,
+      pickedUpAt: plan.status === 'completed' ? completedAt : undefined,
       completedAt,
-      createdAt: hoursAgo(2 + (plan.idx % 8)),
+      cancelledAt: plan.status === 'cancelled' ? hoursAgo(1) : undefined,
+      createdAt: requestedAt,
       isDemo: true,
     });
     orders.push(order);
 
+    await ActivityHistory.create({
+      entityType: 'order',
+      entityId: order._id,
+      actorId: customer._id,
+      actorRole: 'customer',
+      action: `order.${plan.status}`,
+      description: `Demo order ${order.orderId} (${listing.foodName} x${qty})`,
+      newStatus: plan.status,
+      isDemo: true,
+    });
+
     await Payment.create({
       orderId: order._id,
       customerId: customer._id,
+      restaurantId: listing.restaurantId,
       amount: subtotal,
       currency: 'INR',
-      paymentMethod: plan.status === 'pending' ? 'pay_at_pickup' : 'sandbox_mock',
-      transactionId:
+      paymentMethod: 'pay_at_pickup',
+      collectionReference:
         paymentStatus === 'paid' || paymentStatus === 'refunded'
-          ? `TXN-DEMO-${10000 + plan.idx}`
+          ? `PICKUP-DEMO-${10000 + plan.idx}`
           : undefined,
-      paymentStatus: paymentStatus === 'paid' ? 'paid' : paymentStatus === 'refunded' ? 'refunded' : 'pending',
-      isSandbox: true,
+      paymentStatus:
+        paymentStatus === 'paid' ? 'paid' : paymentStatus === 'refunded' ? 'refunded' : 'pending',
       isDemo: true,
     });
 
@@ -876,7 +984,7 @@ export const seedDemoData = async ({ refresh = false } = {}) => {
     { listIdx: 5, ngoIdx: 4, qty: 5, ben: 15, status: 'completed' },
     { listIdx: 6, ngoIdx: 3, qty: 8, ben: 25, status: 'completed' },
     { listIdx: 7, ngoIdx: 1, qty: 6, ben: 30, status: 'completed' },
-    { listIdx: 8, ngoIdx: 4, qty: 6, ben: 18, status: 'ready_for_pickup' },
+    { listIdx: 8, ngoIdx: 4, qty: 6, ben: 18, status: 'handed_over' },
     { listIdx: 9, ngoIdx: 0, qty: 5, ben: 15, status: 'ready_for_pickup' },
     { listIdx: 10, ngoIdx: 2, qty: 4, ben: 12, status: 'accepted' },
     { listIdx: 11, ngoIdx: 3, qty: 6, ben: 18, status: 'accepted' },
@@ -894,6 +1002,7 @@ export const seedDemoData = async ({ refresh = false } = {}) => {
     const qty = Math.min(plan.qty, Math.max(1, listing.quantityAvailable - 1));
     const trackingMap = {
       completed: 'collected',
+      handed_over: 'arrived',
       ready_for_pickup: i % 2 === 0 ? 'en_route' : 'ready',
       accepted: 'awaiting_ready',
       pending: 'awaiting_ready',
@@ -904,7 +1013,7 @@ export const seedDemoData = async ({ refresh = false } = {}) => {
     if (plan.status === 'completed') {
       listing.quantityAvailable -= qty;
       listing.quantityCompleted += qty;
-    } else if (['accepted', 'ready_for_pickup'].includes(plan.status)) {
+    } else if (['accepted', 'ready_for_pickup', 'handed_over'].includes(plan.status)) {
       listing.quantityAvailable -= qty;
       listing.quantityReserved += qty;
     }
@@ -1164,16 +1273,20 @@ export const seedDemoData = async ({ refresh = false } = {}) => {
 
   console.log('SurplusGuard realistic demo dataset seeded successfully:');
   console.table(summary);
-  console.log('\nDemo credentials (Password for all demo accounts: ' + DEMO_PASSWORD + '):');
-  console.log('  Admin:      demo.admin@surplusguard.in');
+  console.log('\nDemo login emails configured cleanly (use passwords from .env ADMIN_PASSWORD / DEMO_SEED_PASSWORD):');
+  console.log(`  Admin:      ${adminUser?.email || 'admin@surplusguard.ai'} (status: ${adminBootstrap.status})`);
   console.log('  Restaurant: demo.rest1@surplusguard.in  (Spice Garden Restaurant)');
   console.log('  Customer:   demo.customer1@surplusguard.in (Rohan Kulkarni)');
-  console.log('  NGO:        demo.ngo1@surplusguard.in (Helping Hands Foundation)');
+  console.log("  NGOs:       hope@surplusguard.in (Hope Children's Home), akshaya@surplusguard.in, careshare@surplusguard.in, foodforeveryone@surplusguard.in, annapurna@surplusguard.in");
+
+  const multiCity = await seedMultiCityDemo();
+  console.log('Multi-city partner listings ensured:', multiCity);
 
   return summary;
 };
 
 const runCli = async () => {
+  await import('dotenv/config');
   const refresh = process.argv.includes('--refresh') || process.argv.includes('--force');
   await seedDemoData({ refresh });
   await mongoose.disconnect();

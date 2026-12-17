@@ -22,6 +22,7 @@ export const getRoleDashboardPath = (role) => {
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [restaurant, setRestaurant] = useState(null);
+  const [demoMode, setDemoMode] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const refreshUser = useCallback(async () => {
@@ -29,10 +30,12 @@ export const AuthProvider = ({ children }) => {
       const res = await authService.getMe();
       setUser(res.data?.user || null);
       setRestaurant(res.data?.restaurant || null);
+      setDemoMode(Boolean(res.data?.demoMode));
       return res.data?.user || null;
     } catch {
       setUser(null);
       setRestaurant(null);
+      setDemoMode(false);
       return null;
     } finally {
       setLoading(false);
@@ -55,6 +58,7 @@ export const AuthProvider = ({ children }) => {
     const loggedUser = res.data?.user;
     setUser(loggedUser);
     setRestaurant(res.data?.restaurant || null);
+    setDemoMode(Boolean(res.data?.demoMode));
     return res.data;
   };
 
@@ -62,6 +66,7 @@ export const AuthProvider = ({ children }) => {
     const res = await authService.register(payload);
     setUser(res.data?.user || null);
     setRestaurant(res.data?.restaurant || null);
+    setDemoMode(Boolean(res.data?.demoMode));
     return res.data;
   };
 
@@ -79,6 +84,7 @@ export const AuthProvider = ({ children }) => {
       value={{
         user,
         restaurant,
+        demoMode,
         loading,
         isAuthenticated: Boolean(user),
         login,

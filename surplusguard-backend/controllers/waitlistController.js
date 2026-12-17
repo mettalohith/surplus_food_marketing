@@ -128,61 +128,83 @@ export const claimWaitlistOffer = asyncHandler(async (req, res) => {
   let createdOrder;
 
   await runInTransaction(async (session) => {
-    const listing = await FoodListing.findOneAndUpdate(
-      {
-        _id: entry.foodListingId,
-        listingType: 'discounted',
-        status: { $in: ['available', 'partially_reserved'] },
-        pickupDeadline: { $gt: new Date() },
-        quantityAvailable: { $gte: entry.requestedQuantity },
-      },
-      {
-        $inc: {
-          quantityAvailable: -entry.requestedQuantity,
-          quantityReserved: entry.requestedQuantity,
-        },
-      },
-      { new: true, session }
-    );
-
-    if (!listing) {
-      throw new AppError('Requested quantity is no longer available.', 400);
-    }
-
-    listing.syncStatus();
-    await listing.save({ session });
-
-    const unitPrice = Number(listing.discountedPrice);
-    const totalAmount = Number((unitPrice * entry.requestedQuantity).toFixed(2));
-
-    const [order] = await Order.create(
-      [
+    let reservedListingId = null;
+    try {
+      const listing = await FoodListing.findOneAndUpdate(
         {
-          orderId: generateBusinessId('ORD'),
-          customerId: req.user._id,
-          restaurantId: listing.restaurantId,
-          items: [
-            {
-              foodListingId: listing._id,
-              foodNameSnapshot: listing.foodName,
-              quantity: entry.requestedQuantity,
-              unitPrice,
-              originalUnitPrice: listing.originalPrice,
-              subtotal: totalAmount,
-            },
-          ],
-          totalAmount,
-          pickupCode: generatePickupCode(),
-          paymentStatus: 'pending',
-          orderStatus: 'pending',
+          _id: entry.foodListingId,
+          listingType: 'discounted',
+          status: { $in: ['available', 'partially_reserved'] },
+          pickupDeadline: { $gt: new Date() },
+          quantityAvailable: { $gte: entry.requestedQuantity },
         },
-      ],
-      { session }
-    );
+        {
+          $inc: {
+            quantityAvailable: -entry.requestedQuantity,
+            quantityReserved: entry.requestedQuantity,
+          },
+        },
+        { new: true, session }
+      );
 
-    entry.status = 'claimed';
-    await entry.save({ session });
-    createdOrder = order;
+      if (!listing) {
+        throw new AppError('Requested quantity is no longer available.', 400);
+      }
+      reservedListingId = listing._id;
+
+      listing.syncStatus();
+      await listing.save({ session });
+
+      const unitPrice = Number(listing.discountedPrice);
+      const totalAmount = Number((unitPrice * entry.requestedQuantity).toFixed(2));
+
+      const [order] = await Order.create(
+        [
+          {
+            orderId: generateBusinessId('ORD'),
+            customerId: req.user._id,
+            restaurantId: listing.restaurantId,
+            items: [
+              {
+                foodListingId: listing._id,
+                foodNameSnapshot: listing.foodName,
+                quantity: entry.requestedQuantity,
+                unitPrice,
+                originalUnitPrice: listing.originalPrice,
+                subtotal: totalAmount,
+              },
+            ],
+            totalAmount,
+            pickupCode: generatePickupCode(),
+            paymentStatus: 'pending',
+            orderStatus: 'pending',
+          },
+        ],
+        { session }
+      );
+
+      entry.status = 'claimed';
+      await entry.save({ session });
+      createdOrder = order;
+    } catch (err) {
+      if (!session && reservedListingId) {
+        const restored = await FoodListing.findOneAndUpdate(
+          { _id: reservedListingId, quantityReserved: { $gte: entry.requestedQuantity } },
+          {
+            $inc: {
+              quantityAvailable: entry.requestedQuantity,
+              quantityReserved: -entry.requestedQuantity,
+            },
+          },
+          { new: true }
+        );
+        if (restored) {
+          restored.syncStatus();
+          await restored.save();
+        }
+      }
+      throw err;
+    }
   });
 
   return sendSuccess(res, 201, 'Waitlist offer claimed and order created', {

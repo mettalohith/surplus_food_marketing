@@ -236,8 +236,29 @@ describe('Food Listings, Orders, Donations, Pickup Verification, and Expiration'
       });
     expect(orderRes1.statusCode).toBe(201);
     expect(orderRes1.body.data.order.totalAmount).toBe(180);
+    // Raw pickupCode must never be exposed in general order creation/list responses
+    expect(orderRes1.body.data.order.pickupCode).toBeUndefined();
     const orderId = orderRes1.body.data.order._id;
-    const pickupCode = orderRes1.body.data.order.pickupCode;
+
+    // General order list never leaks pickupCode
+    const myOrdersRes = await request(app)
+      .get('/api/orders/my-orders')
+      .set('Authorization', `Bearer ${customerToken}`);
+    expect(myOrdersRes.statusCode).toBe(200);
+    expect(myOrdersRes.body.data.orders[0].pickupCode).toBeUndefined();
+
+    // Only owning customer can retrieve protected pickup pass (restaurant and other customers blocked)
+    const restPassAttempt = await request(app)
+      .get(`/api/orders/${orderId}/pickup-pass`)
+      .set('Authorization', `Bearer ${restaurantToken}`);
+    expect(restPassAttempt.statusCode).toBe(403);
+
+    const passRes = await request(app)
+      .get(`/api/orders/${orderId}/pickup-pass`)
+      .set('Authorization', `Bearer ${customerToken}`);
+    expect(passRes.statusCode).toBe(200);
+    const pickupCode = passRes.body.data.pickupPass.pickupCode;
+    expect(pickupCode).toMatch(/^\d{6}$/);
 
     // Duplicate request with same idempotencyKey returns same order without double-deducting
     const duplicateOrderRes = await request(app)
@@ -360,8 +381,15 @@ describe('Food Listings, Orders, Donations, Pickup Verification, and Expiration'
         contactPhone: '9000000005',
       });
     expect(validReq.statusCode).toBe(201);
+    expect(validReq.body.data.donationRequest.pickupCode).toBeUndefined();
     const donationId = validReq.body.data.donationRequest._id;
-    const pickupCode = validReq.body.data.donationRequest.pickupCode;
+
+    const ngoPassRes = await request(app)
+      .get(`/api/donations/${donationId}/pickup-pass`)
+      .set('Authorization', `Bearer ${verifiedNgoToken}`);
+    expect(ngoPassRes.statusCode).toBe(200);
+    const pickupCode = ngoPassRes.body.data.pickupPass.pickupCode;
+    expect(pickupCode).toMatch(/^\d{6}$/);
 
     // Duplicate active request from same NGO for same listing is rejected
     const dupReq = await request(app)
@@ -447,9 +475,7 @@ describe('Food Listings, Orders, Donations, Pickup Verification, and Expiration'
     expect(orderAttempt.statusCode).toBe(400);
   });
 
-  it('supports sandbox payment verification, reviews on completed orders, and real admin analytics', async () => {
-    const crypto = await import('crypto');
-
+  it('supports Pay at Pickup confirmation by restaurant staff, blocks customer self-payment, reviews on completed orders, and real admin analytics', async () => {
     const listingRes = await request(app)
       .post('/api/food')
       .set('Authorization', `Bearer ${restaurantToken}`)
@@ -472,36 +498,28 @@ describe('Food Listings, Orders, Donations, Pickup Verification, and Expiration'
     const orderRes = await request(app)
       .post('/api/orders')
       .set('Authorization', `Bearer ${customerToken}`)
-      .send({ items: [{ foodListingId: listingId, quantity: 2 }] });
-    const orderId = orderRes.body.data.order._id;
-    const pickupCode = orderRes.body.data.order.pickupCode;
-
-    // Sandbox payment flow
-    const payOrderRes = await request(app)
-      .post('/api/payments/create-order')
-      .set('Authorization', `Bearer ${customerToken}`)
-      .send({ orderId });
-    expect(payOrderRes.statusCode).toBe(201);
-    expect(payOrderRes.body.data.mode).toBe('sandbox_mock');
-
-    const rzOrderId = payOrderRes.body.data.gatewayOrder.id;
-    const rzPayId = 'pay_sandbox_12345';
-    const sig = crypto
-      .createHmac('sha256', 'sandbox_dev_secret')
-      .update(`${rzOrderId}|${rzPayId}`)
-      .digest('hex');
-
-    const verifyPayRes = await request(app)
-      .post('/api/payments/verify')
-      .set('Authorization', `Bearer ${customerToken}`)
       .send({
-        orderId,
-        razorpayOrderId: rzOrderId,
-        razorpayPaymentId: rzPayId,
-        razorpaySignature: sig,
+        items: [{ foodListingId: listingId, quantity: 2 }],
+        paymentMethod: 'cash_on_pickup',
+        paymentStatus: 'paid',
       });
-    expect(verifyPayRes.statusCode).toBe(200);
-    expect(verifyPayRes.body.data.order.paymentStatus).toBe('paid');
+    expect(orderRes.statusCode).toBe(201);
+    expect(orderRes.body.data.order.paymentStatus).toBe('pending');
+    expect(orderRes.body.data.order.paymentMethod).toBe('cash_on_pickup');
+
+    const orderId = orderRes.body.data.order._id;
+    const passRes = await request(app)
+      .get(`/api/orders/${orderId}/pickup-pass`)
+      .set('Authorization', `Bearer ${customerToken}`);
+    expect(passRes.statusCode).toBe(200);
+    const pickupCode = passRes.body.data.pickupPass.pickupCode;
+
+    // Customer cannot confirm their own Pay at Pickup order as paid
+    const custSelfPay = await request(app)
+      .patch(`/api/orders/${orderId}/confirm-payment`)
+      .set('Authorization', `Bearer ${customerToken}`)
+      .send({ collectionMethod: 'cash_on_pickup' });
+    expect(custSelfPay.statusCode).toBe(403);
 
     // Review blocked before order completion
     const earlyReview = await request(app)
@@ -510,10 +528,26 @@ describe('Food Listings, Orders, Donations, Pickup Verification, and Expiration'
       .send({ orderId, rating: 5, comment: 'Too early' });
     expect(earlyReview.statusCode).toBe(400);
 
-    // Complete order
+    // Restaurant accepts, confirms Pay at Pickup counter collection, then completes OTP pickup
     await request(app)
       .patch(`/api/orders/${orderId}/accept`)
       .set('Authorization', `Bearer ${restaurantToken}`);
+
+    const payConfirmRes = await request(app)
+      .patch(`/api/payments/${orderId}/confirm-pickup`)
+      .set('Authorization', `Bearer ${restaurantToken}`)
+      .send({ collectionMethod: 'cash_on_pickup', collectionReference: 'COUNTER-101' });
+    expect(payConfirmRes.statusCode).toBe(200);
+    expect(payConfirmRes.body.data.order.paymentStatus).toBe('paid');
+    expect(payConfirmRes.body.data.payment.paymentStatus).toBe('paid');
+
+    // Duplicate Pay at Pickup confirmation blocked
+    const dupPayConfirm = await request(app)
+      .patch(`/api/payments/${orderId}/confirm-pickup`)
+      .set('Authorization', `Bearer ${restaurantToken}`)
+      .send({ collectionMethod: 'cash_on_pickup' });
+    expect(dupPayConfirm.statusCode).toBe(409);
+
     await request(app)
       .patch(`/api/orders/${orderId}/ready`)
       .set('Authorization', `Bearer ${restaurantToken}`);

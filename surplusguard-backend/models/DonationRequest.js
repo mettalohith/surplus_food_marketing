@@ -82,10 +82,20 @@ const donationRequestSchema = new mongoose.Schema(
     pickupCode: {
       type: String,
       required: true,
+      select: false,
     },
     status: {
       type: String,
-      enum: ['pending', 'accepted', 'rejected', 'ready_for_pickup', 'completed', 'cancelled'],
+      enum: [
+        'pending',
+        'accepted',
+        'rejected',
+        'ready_for_pickup',
+        'handed_over',
+        'completed',
+        'cancelled',
+        'expired',
+      ],
       default: 'pending',
       index: true,
     },
@@ -101,7 +111,35 @@ const donationRequestSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    orderedAt: {
+      type: Date,
+      default: Date.now,
+      immutable: true,
+    },
+    requestedAt: {
+      type: Date,
+      default: Date.now,
+      immutable: true,
+    },
+    approvedAt: {
+      type: Date,
+    },
+    rejectedAt: {
+      type: Date,
+    },
+    scheduledAt: {
+      type: Date,
+    },
+    handedOverAt: {
+      type: Date,
+    },
+    pickedUpAt: {
+      type: Date,
+    },
     completedAt: {
+      type: Date,
+    },
+    cancelledAt: {
       type: Date,
     },
     isDemo: {
@@ -112,6 +150,13 @@ const donationRequestSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
+    toJSON: {
+      transform(_doc, ret) {
+        delete ret.pickupCode;
+        delete ret.__v;
+        return ret;
+      },
+    },
   }
 );
 

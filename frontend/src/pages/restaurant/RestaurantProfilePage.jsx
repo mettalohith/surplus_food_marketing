@@ -6,6 +6,7 @@ import { useToast } from '../../context/ToastContext';
 import restaurantService from '../../services/restaurantService';
 import reviewService from '../../services/reviewService';
 import marketplacePlusService from '../../services/marketplacePlusService';
+import { uploadImageToCloudinary } from '../../services/uploadService';
 import { extractErrorMessage, resolveAssetUrl } from '../../services/api';
 import { toLocalDateTimeInputValue } from '../../utils/formatters';
 
@@ -87,7 +88,15 @@ export const RestaurantProfilePage = () => {
     try {
       const fd = new FormData();
       Object.entries(form).forEach(([k, v]) => fd.append(k, v));
-      if (imageFile) fd.append('profileImage', imageFile);
+      if (imageFile) {
+        const uploaded = await uploadImageToCloudinary(imageFile, 'surplusguard/restaurants');
+        if (uploaded.fallbackToMultipart) {
+          fd.append('profileImage', imageFile);
+        } else {
+          fd.append('profileImage', uploaded.url);
+          fd.append('profileImageMetadata', JSON.stringify(uploaded.metadata));
+        }
+      }
 
       await restaurantService.updateProfile(fd);
       await refreshUser();
@@ -130,12 +139,14 @@ export const RestaurantProfilePage = () => {
 
         <span
           className={`px-3 py-1 rounded-full font-label text-label-sm capitalize ${
-            restaurant?.verificationStatus === 'verified'
+            ['verified', 'demo_verified'].includes(restaurant?.verificationStatus)
               ? 'bg-success-container text-on-success-container'
               : 'bg-warning-container text-on-warning-container'
           }`}
         >
-          {restaurant?.verificationStatus || 'pending'}
+          {restaurant?.verificationStatus === 'demo_verified'
+            ? 'Demo Verified'
+            : restaurant?.verificationStatus || 'pending'}
         </span>
       </div>
 

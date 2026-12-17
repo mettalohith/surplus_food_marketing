@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import locationService from '../services/locationService';
-import { VIJAYAWADA_LOCATIONS } from '../utils/formatters';
+import { POPULAR_LOCATIONS } from '../utils/formatters';
 
 const STORAGE_KEY = 'surplusguard_active_location_v1';
 
@@ -76,14 +76,16 @@ export const LocationProvider = ({ children }) => {
         persistLocation(DEFAULT_LOCATION);
         return;
       }
-      const preset = VIJAYAWADA_LOCATIONS[idx];
-      if (preset) {
+      const preset = POPULAR_LOCATIONS[idx];
+      if (preset && Array.isArray(preset.coords)) {
         persistLocation({
           mode: 'preset',
           label: preset.label,
           coords: preset.coords,
           provider: 'preset',
         });
+      } else {
+        persistLocation(DEFAULT_LOCATION);
       }
     },
     [persistLocation]

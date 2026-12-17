@@ -3,11 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import PortalLayout from '../../layouts/PortalLayout';
 import ImageUploader from '../../components/ImageUploader';
 import ErrorBanner from '../../components/ErrorBanner';
+import { StatusBadge } from '../../components/ui';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import foodService from '../../services/foodService';
 import aiService from '../../services/aiService';
+import { uploadImageToCloudinary } from '../../services/uploadService';
 import { extractErrorMessage } from '../../services/api';
+import { startWebSpeechRecognition } from '../../utils/webSpeech';
 import {
   FALLBACK_FOOD_IMAGE,
   formatCurrency,
@@ -16,9 +19,13 @@ import {
 } from '../../utils/formatters';
 
 export const AddFoodListingPage = () => {
-  const { restaurant } = useAuth();
+  const { restaurant, demoMode } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+
+  const canPublishListings =
+    restaurant?.verificationStatus === 'verified' ||
+    (restaurant?.verificationStatus === 'demo_verified' && demoMode);
 
   const [listingType, setListingType] = useState('discounted');
   const [foodImageFile, setFoodImageFile] = useState(null);
@@ -54,6 +61,7 @@ export const AddFoodListingPage = () => {
   const [voiceTranscript, setVoiceTranscript] = useState('');
   const [listening, setListening] = useState(false);
   const [parsingVoice, setParsingVoice] = useState(false);
+  const [voiceError, setVoiceError] = useState('');
   const [voiceMissingFields, setVoiceMissingFields] = useState([]);
 
   const updateField = (k, v) => setForm((prev) => ({ ...prev, [k]: v }));
@@ -97,28 +105,21 @@ export const AddFoodListingPage = () => {
     }
   };
 
-  const handleStartBrowserVoice = () => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      showToast('Browser microphone speech recognition is unavailable here. Type or paste your spoken description in the box.', 'info');
-      return;
-    }
-    const recognition = new SpeechRecognition();
-    recognition.lang = voiceLang;
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-    setListening(true);
-    recognition.onresult = (event) => {
-      const text = event.results?.[0]?.[0]?.transcript || '';
-      setVoiceTranscript(text);
-      setListening(false);
-    };
-    recognition.onerror = () => {
-      setListening(false);
-      showToast('Microphone capture failed or permission was denied. You can type the text manually.', 'warning');
-    };
-    recognition.onend = () => setListening(false);
-    recognition.start();
+  const handleStartBrowserVoice = async () => {
+    setVoiceError('');
+    await startWebSpeechRecognition({
+      lang: voiceLang,
+      onStart: () => setListening(true),
+      onResult: (text) => {
+        setVoiceTranscript(text);
+        showToast('Speech captured! Click "Fill Form from Speech" to extract fields.', 'success');
+      },
+      onError: (msg) => {
+        setVoiceError(msg);
+        showToast(msg, 'warning');
+      },
+      onEnd: () => setListening(false),
+    });
   };
 
   const handleParseVoice = async () => {
@@ -170,6 +171,12 @@ export const AddFoodListingPage = () => {
       return;
     }
 
+    const qtyNum = Number(form.quantityAvailable);
+    if (!Number.isInteger(qtyNum) || qtyNum < 1) {
+      setError('Available quantity must be a positive whole number.');
+      return;
+    }
+
     if (listingType === 'discounted' && Number(form.discountedPrice) >= Number(form.originalPrice)) {
       setError('Discounted price must be strictly less than original price.');
       return;
@@ -214,7 +221,13 @@ export const AddFoodListingPage = () => {
       }
 
       if (foodImageFile) {
-        fd.append('foodImage', foodImageFile);
+        const uploaded = await uploadImageToCloudinary(foodImageFile, 'surplusguard/food');
+        if (uploaded.fallbackToMultipart) {
+          fd.append('foodImage', foodImageFile);
+        } else {
+          fd.append('foodImage', uploaded.url);
+          fd.append('foodImageMetadata', JSON.stringify(uploaded.metadata));
+        }
       }
 
       await foodService.create(fd);
@@ -242,10 +255,25 @@ export const AddFoodListingPage = () => {
         </Link>
       }
     >
-      {restaurant?.verificationStatus !== 'verified' && (
+      {restaurant?.verificationStatus === 'demo_verified' && demoMode && (
+        <div className="bg-success-container/70 border border-primary/30 text-on-success-container rounded-lg p-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm text-body-md font-medium">
+          <span>
+            Demo Mode: Your restaurant account is enabled for prototype testing. You can now publish surplus food listings.
+          </span>
+          <StatusBadge status="demo_verified" icon="check_circle" />
+        </div>
+      )}
+
+      {!canPublishListings && (
         <div className="bg-warning-container border border-accent text-on-warning-container rounded-lg p-gutter-md text-body-md font-medium">
-          Only verified restaurants can publish listings. Your status is currently{' '}
-          <strong>{restaurant?.verificationStatus || 'pending'}</strong>.
+          {restaurant?.verificationStatus === 'demo_verified'
+            ? 'Demo Mode is disabled. An administrator must verify your FSSAI license before you can publish listings.'
+            : (
+              <>
+                Only verified restaurants can publish listings. Your status is currently{' '}
+                <strong>{restaurant?.verificationStatus || 'pending'}</strong>.
+              </>
+            )}
         </div>
       )}
 
@@ -357,6 +385,11 @@ export const AddFoodListingPage = () => {
             {parsingVoice ? 'Extracting...' : 'Fill Form from Speech'}
           </button>
         </div>
+        {voiceError && (
+          <p className="text-body-sm text-error bg-error-container/30 rounded px-3 py-1.5">
+            {voiceError}
+          </p>
+        )}
         {voiceMissingFields.length > 0 && (
           <p className="text-body-sm text-on-warning-container bg-warning-container rounded px-3 py-1.5">
             Missing fields not spoken (please complete manually):{' '}
@@ -444,6 +477,7 @@ export const AddFoodListingPage = () => {
               type="number"
               required
               min={1}
+              step={1}
               value={form.quantityAvailable}
               onChange={(e) => updateField('quantityAvailable', e.target.value)}
               className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md tabular-nums focus:border-primary focus:ring-primary"
@@ -643,7 +677,7 @@ export const AddFoodListingPage = () => {
           <div className="sm:col-span-2 flex justify-end gap-gutter-md pt-gutter-sm">
             <button
               type="submit"
-              disabled={submitting || restaurant?.verificationStatus !== 'verified'}
+              disabled={submitting || !canPublishListings}
               className="px-gutter-lg py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-on-primary-container disabled:opacity-60"
             >
               {submitting ? 'Publishing...' : 'Publish Listing'}

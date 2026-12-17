@@ -179,9 +179,11 @@ export const GroupOrdersPage = () => {
                       {grp.foodNameSnapshot} — {grp.restaurantId?.restaurantName}
                     </h2>
                     <p className="text-body-sm text-on-surface-variant">
-                      Combined OTP: <strong className="font-mono text-primary">{grp.pickupCode}</strong> •
                       Total: {grp.totalQuantity} items ({formatCurrency(grp.totalAmount)}) •
                       Created {formatDateTime(grp.createdAt)}
+                      {grp.foodListingId?.pickupDeadline
+                        ? ` • Deadline ${formatDateTime(grp.foodListingId.pickupDeadline)}`
+                        : ''}
                     </p>
                   </div>
 

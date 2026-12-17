@@ -21,23 +21,30 @@ const PORTAL_MENUS = {
     subtitle: 'NGO & Shelter Portal',
     links: [
       { to: '/ngo/dashboard', icon: 'dashboard', label: 'Dashboard' },
-      { to: '/ngo/find-food', icon: 'volunteer_activism', label: 'Find Free Food' },
-      { to: '/ngo/requests', icon: 'pending_actions', label: 'Donation Requests' },
-      { to: '/ngo/pickup', icon: 'qr_code_scanner', label: 'Pickup Pass' },
-      { to: '/ngo/profile', icon: 'corporate_fare', label: 'Organization Profile' },
+      { to: '/ngo/find-food', icon: 'volunteer_activism', label: 'Available Free Food' },
+      { to: '/ngo/requests', icon: 'pending_actions', label: 'My Donation Requests' },
+      { to: '/ngo/approved', icon: 'task_alt', label: 'Approved Donations' },
+      { to: '/ngo/schedule', icon: 'schedule', label: 'Pickup Schedule' },
+      { to: '/ngo/history', icon: 'history', label: 'Donation History' },
+      { to: '/ngo/profile', icon: 'corporate_fare', label: 'NGO Profile' },
       { to: '/food-safety-advisor', icon: 'health_and_safety', label: 'Food Safety Advisor' },
     ],
   },
   admin: {
     subtitle: 'Admin Console',
     links: [
-      { to: '/admin/dashboard', icon: 'dashboard', label: 'Overview' },
-      { to: '/admin/verifications', icon: 'verified_user', label: 'Verification Requests' },
-      { to: '/admin/users', icon: 'group', label: 'Users, Restaurants & NGOs' },
+      { to: '/admin/dashboard', icon: 'dashboard', label: 'Dashboard Overview' },
+      { to: '/admin/restaurants', icon: 'storefront', label: 'Restaurant Management' },
+      { to: '/admin/ngos', icon: 'volunteer_activism', label: 'NGO Management' },
+      { to: '/admin/customers', icon: 'group', label: 'Customer Management' },
       { to: '/admin/listings', icon: 'inventory_2', label: 'Food Listings' },
-      { to: '/admin/transactions', icon: 'receipt_long', label: 'Orders & Donations' },
-      { to: '/admin/complaints', icon: 'report_problem', label: 'Complaints' },
-      { to: '/admin/analytics', icon: 'bar_chart', label: 'Reports & Analytics' },
+      { to: '/admin/orders', icon: 'shopping_bag', label: 'Customer Orders' },
+      { to: '/admin/donations', icon: 'local_shipping', label: 'Donation Management' },
+      { to: '/admin/complaints', icon: 'report_problem', label: 'Reports & Complaints' },
+      { to: '/admin/analytics', icon: 'bar_chart', label: 'Analytics' },
+      { to: '/admin/demo-data', icon: 'database', label: 'Demo Data Management' },
+      { to: '/admin/settings', icon: 'settings', label: 'System Settings' },
+      { to: '/admin/verifications', icon: 'verified_user', label: 'Verification Queue' },
       { to: '/admin/knowledge-base', icon: 'menu_book', label: 'RAG Knowledge Base' },
     ],
   },
@@ -57,18 +64,23 @@ export const PortalLayout = ({ portalType, title, headerRight, children }) => {
       ? user?.ngoDetails?.organizationName || user?.name
       : user?.name || 'Platform Admin';
 
+  const activeStatus =
+    portalType === 'restaurant' ? restaurant?.verificationStatus : user?.verificationStatus;
+
+  const isDemoAccount = Boolean(
+    portalType === 'restaurant' ? restaurant?.isDemo || user?.isDemo : user?.isDemo
+  );
+
   const verificationLabel =
     portalType === 'admin'
       ? 'Operations Lead'
-      : (portalType === 'restaurant' ? restaurant?.verificationStatus : user?.verificationStatus) ===
-        'verified'
+      : activeStatus === 'verified'
       ? portalType === 'restaurant'
         ? 'Verified FSSAI'
         : 'Verified NGO'
-      : `Verification: ${
-          (portalType === 'restaurant' ? restaurant?.verificationStatus : user?.verificationStatus) ||
-          'pending'
-        }`;
+      : activeStatus === 'demo_verified'
+      ? 'DEMO • Enabled'
+      : `Verification: ${activeStatus || 'pending'}${isDemoAccount ? ' (DEMO)' : ''}`;
 
   const handleLogout = async () => {
     await logout();
@@ -79,20 +91,20 @@ export const PortalLayout = ({ portalType, title, headerRight, children }) => {
     <>
       <div className="flex flex-col gap-gutter-lg">
         <Link to={`/${portalType}/dashboard`} className="flex items-center gap-gutter-sm px-gutter-sm">
-          <span className="w-9 h-9 rounded bg-primary text-on-primary flex items-center justify-center">
+          <span className="w-9 h-9 rounded bg-primary-forest text-electric-lime flex items-center justify-center shadow-sm">
             <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
               eco
             </span>
           </span>
           <div>
             <span className="font-headline text-title-md text-on-surface block leading-none">
-              SurplusGuard
+              SurplusGuard AI
             </span>
             <span className="text-label-sm text-primary font-label">{config.subtitle}</span>
           </div>
         </Link>
 
-        <nav aria-label={`${portalType} navigation`} className="flex flex-col gap-gutter-xs">
+        <nav aria-label={`${portalType} navigation`} className="flex flex-col gap-1">
           {config.links.map((item) => (
             <NavLink
               key={item.to}
@@ -101,8 +113,8 @@ export const PortalLayout = ({ portalType, title, headerRight, children }) => {
               className={({ isActive }) =>
                 `flex items-center gap-gutter-sm px-gutter-sm py-2.5 rounded font-label text-label-md transition-colors ${
                   isActive
-                    ? 'bg-primary-container text-on-primary-container'
-                    : 'text-on-surface-variant hover:bg-surface-container'
+                    ? 'bg-primary-forest text-warm-ivory shadow-sm'
+                    : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
                 }`
               }
             >

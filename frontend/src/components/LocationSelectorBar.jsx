@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocationContext } from '../context/LocationContext';
 import locationService from '../services/locationService';
-import { VIJAYAWADA_LOCATIONS } from '../utils/formatters';
+import { POPULAR_LOCATIONS } from '../utils/formatters';
 
 export const LocationSelectorBar = ({ compact = false }) => {
   const {
@@ -17,6 +17,7 @@ export const LocationSelectorBar = ({ compact = false }) => {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
+  const [searchedOnce, setSearchedOnce] = useState(false);
   const [searching, setSearching] = useState(false);
   const containerRef = useRef(null);
 
@@ -34,11 +35,14 @@ export const LocationSelectorBar = ({ compact = false }) => {
     e.preventDefault();
     if (query.trim().length < 2) return;
     setSearching(true);
+    setSearchedOnce(false);
     try {
       const places = await locationService.searchPlaces(query.trim());
       setResults(places);
+      setSearchedOnce(true);
     } catch {
       setResults([]);
+      setSearchedOnce(true);
     } finally {
       setSearching(false);
     }
@@ -133,7 +137,7 @@ export const LocationSelectorBar = ({ compact = false }) => {
             </button>
           </form>
 
-          {results.length > 0 && (
+          {results.length > 0 ? (
             <div className="border-t border-outline-variant pt-1.5 flex flex-col gap-1 max-h-40 overflow-y-auto">
               <span className="text-label-sm text-on-surface-variant font-label">
                 Live Search Results
@@ -159,12 +163,18 @@ export const LocationSelectorBar = ({ compact = false }) => {
                 </button>
               ))}
             </div>
-          )}
+          ) : searchedOnce ? (
+            <p className="text-label-sm text-on-surface-variant border-t border-outline-variant pt-1.5">
+              No matching places found for &ldquo;{query}&rdquo;. Try a broader city or area name.
+            </p>
+          ) : null}
 
           <div className="border-t border-outline-variant pt-1.5 flex flex-col gap-1">
-            <span className="text-label-sm text-on-surface-variant font-label">Quick Areas</span>
-            <div className="flex flex-wrap gap-1">
-              {VIJAYAWADA_LOCATIONS.map((loc, idx) => (
+            <span className="text-label-sm text-on-surface-variant font-label">
+              All Cities &amp; Quick Areas
+            </span>
+            <div className="flex flex-wrap gap-1 max-h-36 overflow-y-auto">
+              {POPULAR_LOCATIONS.map((loc, idx) => (
                 <button
                   key={loc.label}
                   type="button"
@@ -172,7 +182,11 @@ export const LocationSelectorBar = ({ compact = false }) => {
                     selectPresetLocation(idx);
                     setOpen(false);
                   }}
-                  className="px-2 py-1 rounded bg-surface-container-low hover:bg-surface-container text-label-sm text-on-surface"
+                  className={`px-2 py-1 rounded text-label-sm ${
+                    location.label === loc.label
+                      ? 'bg-primary text-on-primary'
+                      : 'bg-surface-container-low hover:bg-surface-container text-on-surface'
+                  }`}
                 >
                   {loc.label}
                 </button>

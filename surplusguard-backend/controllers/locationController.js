@@ -61,10 +61,7 @@ export const searchLocations = asyncHandler(async (req, res) => {
 
   let rawResults = [];
   try {
-    rawResults = await fetchNominatim('in');
-    if (!Array.isArray(rawResults) || rawResults.length === 0) {
-      rawResults = await fetchNominatim(null);
-    }
+    rawResults = await fetchNominatim(null);
   } catch {
     rawResults = [];
   }

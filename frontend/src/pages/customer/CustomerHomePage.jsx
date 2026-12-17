@@ -34,6 +34,7 @@ export const CustomerHomePage = () => {
   const [nearbyListings, setNearbyListings] = useState([]);
   const [usingGlobalFallback, setUsingGlobalFallback] = useState(false);
   const [bestDeals, setBestDeals] = useState([]);
+  const [donations, setDonations] = useState([]);
   const [mysteryBoxes, setMysteryBoxes] = useState([]);
   const [recommendations, setRecommendations] = useState([]);
   const [prefDiet, setPrefDiet] = useState('all');
@@ -62,11 +63,15 @@ export const CustomerHomePage = () => {
               limit: 6,
             });
 
-      const [dashRes, nearbyRes, dealsRes, boxRes, recRes, restRes] = await Promise.allSettled([
+      const [dashRes, nearbyRes, dealsRes, donRes, boxRes, recRes, restRes] = await Promise.allSettled([
         authService.getUserDashboard(),
         nearbyCall,
         foodService.getDiscounted({
           sort: 'lowest_price',
+          ...(selectedCategory ? { category: selectedCategory } : {}),
+          limit: 3,
+        }),
+        foodService.getDonations({
           ...(selectedCategory ? { category: selectedCategory } : {}),
           limit: 3,
         }),
@@ -101,6 +106,7 @@ export const CustomerHomePage = () => {
       setNearbyListings(primaryList);
       setUsingGlobalFallback(usedFallback);
       setBestDeals(dealsRes.status === 'fulfilled' ? dealsRes.value.data?.listings || [] : []);
+      setDonations(donRes.status === 'fulfilled' ? donRes.value.data?.listings || [] : []);
       setMysteryBoxes(boxRes.status === 'fulfilled' ? boxRes.value.data?.listings || [] : []);
       setRecommendations(
         recRes.status === 'fulfilled' ? recRes.value.data?.recommendations || [] : []
@@ -152,7 +158,7 @@ export const CustomerHomePage = () => {
               Delicious food. Amazing prices. Less waste.
             </h1>
             <p className="text-body-md text-on-surface-variant max-w-prose">
-              Fresh surplus meals from trusted Vijayawada kitchens at discounted prices, ready for
+              Fresh surplus meals from verified partner kitchens at discounted prices, ready for
               pickup before closing.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md pt-gutter-xs">
@@ -297,7 +303,7 @@ export const CustomerHomePage = () => {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
                   {recommendations.map((rec) => (
                     <div key={rec.listing._id} className="flex flex-col gap-1">
-                      <FoodCard listing={rec.listing} userCoords={selectedLoc.coords} />
+                      <FoodCard listing={rec.listing} userCoords={currentCoords} />
                       <p className="text-label-sm text-primary px-1">{rec.explanation}</p>
                     </div>
                   ))}
@@ -374,6 +380,36 @@ export const CustomerHomePage = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg">
                   {bestDeals.map((item) => (
                     <FoodCard key={item._id} listing={item} userCoords={currentCoords} />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Community Free Donations */}
+            {donations.length > 0 && (
+              <section>
+                <div className="flex items-center justify-between mb-gutter-md">
+                  <div>
+                    <h2 className="font-headline text-headline-sm text-on-surface">
+                      Community Free Donations (₹0)
+                    </h2>
+                    <p className="text-body-sm text-on-surface-variant">
+                      Free surplus meals donated by kitchens for verified NGOs and shelters.
+                    </p>
+                  </div>
+                  <Link to="/donations" className="font-label text-label-md text-primary hover:underline">
+                    View all donations
+                  </Link>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg">
+                  {donations.map((item) => (
+                    <FoodCard
+                      key={item._id}
+                      listing={item}
+                      userCoords={currentCoords}
+                      actionLabel="View Donation"
+                      to={`/food/${item._id}`}
+                    />
                   ))}
                 </div>
               </section>

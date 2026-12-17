@@ -8,6 +8,15 @@ import { AppError, asyncHandler, sendSuccess } from '../utils/apiResponse.js';
 import { generateBusinessId, generatePickupCode } from '../utils/generatePickupCode.js';
 import { createNotification, processListingExpirations } from '../utils/notificationHelper.js';
 import { offerWaitlistOnRelease } from './waitlistController.js';
+import {
+  createPickupCredentialRecord,
+  signShortLivedPickupToken,
+  verifyAndBurnPickupCredential,
+} from '../services/pickupCredentialService.js';
+import { confirmPickupPaymentInternal } from './paymentController.js';
+import { recordAuditLog } from '../services/auditLogService.js';
+import { isRestaurantAllowedInActiveMode } from '../utils/demoMode.js';
+import { recordActivity } from '../services/activityService.js';
 
 const getOrderWithOwnership = async (orderIdParam, user) => {
   const order = await Order.findById(orderIdParam)
@@ -46,7 +55,9 @@ const releaseOrderQuantities = async (order, session) => {
 export const createOrder = asyncHandler(async (req, res) => {
   await processListingExpirations();
 
-  const { items, pickupTime, pickupSlotId, idempotencyKey } = req.body;
+  const { items, pickupTime, pickupSlotId, idempotencyKey, paymentMethod = 'pay_at_pickup' } = req.body;
+  const allowedMethods = ['pay_at_pickup', 'cash_on_pickup', 'upi_on_pickup'];
+  const normalizedMethod = allowedMethods.includes(paymentMethod) ? paymentMethod : 'pay_at_pickup';
 
   if (idempotencyKey) {
     const existing = await Order.findOne({ customerId: req.user._id, idempotencyKey });
@@ -76,6 +87,7 @@ export const createOrder = asyncHandler(async (req, res) => {
 
   await runInTransaction(async (session) => {
     const reservedForRollback = [];
+    let bookedSlotIdForRollback = null;
     const orderItems = [];
     let restaurantId = null;
     let totalAmount = 0;
@@ -123,7 +135,11 @@ export const createOrder = asyncHandler(async (req, res) => {
           );
         }
 
-        reservedForRollback.push({ foodListingId: listing._id, quantity: item.quantity });
+        reservedForRollback.push({
+          foodListingId: listing._id,
+          quantity: item.quantity,
+          pickupDeadline: listing.pickupDeadline,
+        });
 
         if (!restaurantId) {
           restaurantId = listing.restaurantId;
@@ -151,8 +167,8 @@ export const createOrder = asyncHandler(async (req, res) => {
       }
 
       targetRestaurant = await Restaurant.findById(restaurantId).session(session);
-      if (!targetRestaurant || targetRestaurant.verificationStatus !== 'verified') {
-        throw new AppError('Orders can only be placed with verified restaurants.', 403);
+      if (!targetRestaurant || !isRestaurantAllowedInActiveMode(targetRestaurant.verificationStatus)) {
+        throw new AppError('Orders can only be placed with verified or demo-enabled restaurants.', 403);
       }
 
       if (pickupSlotId) {
@@ -170,31 +186,97 @@ export const createOrder = asyncHandler(async (req, res) => {
         if (!bookedSlot) {
           throw new AppError('Selected pickup slot is full or no longer available.', 400);
         }
+        bookedSlotIdForRollback = bookedSlot._id;
       }
 
-      const [order] = await Order.create(
-        [
-          {
-            orderId: generateBusinessId('ORD'),
-            customerId: req.user._id,
-            restaurantId,
-            items: orderItems,
-            totalAmount,
-            pickupTime: pickupTime ? new Date(pickupTime) : undefined,
-            ...(pickupSlotId ? { pickupSlotId } : {}),
-            pickupCode: generatePickupCode(),
-            paymentStatus: 'pending',
-            orderStatus: 'pending',
-            ...(idempotencyKey ? { idempotencyKey } : {}),
-          },
-        ],
-        { session }
-      );
+    const rawOtp = generatePickupCode();
+    let maxDeadlineMs = Date.now() + 24 * 60 * 60 * 1000;
+    for (const r of reservedForRollback) {
+      if (r.pickupDeadline) {
+        maxDeadlineMs = Math.max(maxDeadlineMs, new Date(r.pickupDeadline).getTime());
+      }
+    }
+
+    const [order] = await Order.create(
+      [
+        {
+          orderId: generateBusinessId('ORD'),
+          customerId: req.user._id,
+          restaurantId,
+          items: orderItems,
+          totalAmount,
+          pickupTime: pickupTime ? new Date(pickupTime) : undefined,
+          ...(pickupSlotId ? { pickupSlotId } : {}),
+          pickupCode: rawOtp,
+          paymentMethod: normalizedMethod,
+          paymentStatus: 'pending',
+          paymentAuditHistory: [
+            {
+              status: 'pending',
+              method: normalizedMethod,
+              note: 'Order placed with Pay at Pickup',
+              actorId: req.user._id,
+              actorRole: 'customer',
+              timestamp: new Date(),
+            },
+          ],
+          orderStatus: 'pending',
+          orderedAt: new Date(),
+          requestedAt: new Date(),
+          scheduledAt: pickupTime ? new Date(pickupTime) : new Date(),
+          ...(idempotencyKey ? { idempotencyKey } : {}),
+        },
+      ],
+      { session }
+    );
+
+    await Payment.create(
+      [
+        {
+          orderId: order._id,
+          customerId: req.user._id,
+          restaurantId,
+          amount: totalAmount,
+          currency: 'INR',
+          paymentMethod: normalizedMethod,
+          paymentStatus: 'pending',
+          auditTrail: [
+            {
+              status: 'pending',
+              method: normalizedMethod,
+              note: 'Awaiting Pay at Pickup collection at restaurant counter',
+              actorId: req.user._id,
+              actorRole: 'customer',
+              timestamp: new Date(),
+            },
+          ],
+        },
+      ],
+      { session }
+    );
+
+    await createPickupCredentialRecord(
+      {
+        credentialType: 'order',
+        orderId: order._id,
+        ownerUserId: req.user._id,
+        restaurantId,
+        rawOtp,
+        expiresAt: new Date(maxDeadlineMs),
+      },
+      session
+    );
 
       createdOrder = order;
     } catch (err) {
       // Manual rollback when running on standalone MongoDB (session === null)
-      if (!session && reservedForRollback.length > 0) {
+      if (!session) {
+        if (bookedSlotIdForRollback) {
+          await PickupSlot.findOneAndUpdate(
+            { _id: bookedSlotIdForRollback, bookedCount: { $gte: 1 } },
+            { $inc: { bookedCount: -1 } }
+          );
+        }
         for (const r of reservedForRollback) {
           const l = await FoodListing.findOneAndUpdate(
             { _id: r.foodListingId, quantityReserved: { $gte: r.quantity } },
@@ -221,6 +303,16 @@ export const createOrder = asyncHandler(async (req, res) => {
       relatedModel: 'Order',
     });
   }
+
+  await recordActivity({
+    entityType: 'order',
+    entityId: createdOrder._id,
+    actorId: req.user._id,
+    actorRole: 'customer',
+    action: 'order.requested',
+    description: `Placed order ${createdOrder.orderId} for ₹${createdOrder.totalAmount}`,
+    newStatus: 'pending',
+  });
 
   return sendSuccess(res, 201, 'Order placed successfully', { order: createdOrder });
 });
@@ -301,7 +393,19 @@ export const acceptOrder = asyncHandler(async (req, res) => {
   }
 
   order.orderStatus = 'confirmed';
+  order.approvedAt = new Date();
   await order.save();
+
+  await recordActivity({
+    entityType: 'order',
+    entityId: order._id,
+    actorId: req.user._id,
+    actorRole: 'restaurant',
+    action: 'order.approved',
+    description: `Restaurant accepted order ${order.orderId}`,
+    previousStatus: 'pending',
+    newStatus: 'confirmed',
+  });
 
   await createNotification({
     userId: order.customerId._id,
@@ -333,13 +437,65 @@ export const rejectOrder = asyncHandler(async (req, res) => {
         { session }
       );
     }
+    const prevOrderStatus = order.orderStatus;
     order.orderStatus = 'rejected';
+    order.rejectedAt = new Date();
     order.cancellationReason = req.body?.reason || 'Rejected by restaurant';
+    const now = new Date();
     if (order.paymentStatus === 'paid') {
       order.paymentStatus = 'refunded';
+      order.paymentAuditHistory = order.paymentAuditHistory || [];
+      order.paymentAuditHistory.push({
+        status: 'refunded',
+        method: order.paymentMethod || 'pay_at_pickup',
+        note: 'Order rejected after payment; marked refunded for manual reconciliation',
+        actorId: req.user._id,
+        actorRole: req.user.role,
+        timestamp: now,
+      });
       await Payment.updateMany(
         { orderId: order._id, paymentStatus: 'paid' },
-        { paymentStatus: 'refunded' },
+        {
+          $set: { paymentStatus: 'refunded' },
+          $push: {
+            auditTrail: {
+              status: 'refunded',
+              method: order.paymentMethod || 'pay_at_pickup',
+              note: 'Order rejected after payment',
+              actorId: req.user._id,
+              actorRole: req.user.role,
+              timestamp: now,
+            },
+          },
+        },
+        { session }
+      );
+    } else if (order.paymentStatus === 'pending') {
+      order.paymentStatus = 'cancelled';
+      order.paymentAuditHistory = order.paymentAuditHistory || [];
+      order.paymentAuditHistory.push({
+        status: 'cancelled',
+        method: order.paymentMethod || 'pay_at_pickup',
+        note: 'Order rejected by restaurant; Pay at Pickup cancelled',
+        actorId: req.user._id,
+        actorRole: req.user.role,
+        timestamp: now,
+      });
+      await Payment.updateMany(
+        { orderId: order._id, paymentStatus: 'pending' },
+        {
+          $set: { paymentStatus: 'cancelled' },
+          $push: {
+            auditTrail: {
+              status: 'cancelled',
+              method: order.paymentMethod || 'pay_at_pickup',
+              note: 'Order rejected by restaurant',
+              actorId: req.user._id,
+              actorRole: req.user.role,
+              timestamp: now,
+            },
+          },
+        },
         { session }
       );
     }
@@ -359,6 +515,16 @@ export const rejectOrder = asyncHandler(async (req, res) => {
     relatedModel: 'Order',
   });
 
+  await recordActivity({
+    entityType: 'order',
+    entityId: order._id,
+    actorId: req.user._id,
+    actorRole: 'restaurant',
+    action: 'order.rejected',
+    description: `Rejected order ${order.orderId}: ${order.cancellationReason}`,
+    newStatus: 'rejected',
+  });
+
   return sendSuccess(res, 200, 'Order rejected and reserved quantities released', { order });
 });
 
@@ -374,10 +540,21 @@ export const markOrderReady = asyncHandler(async (req, res) => {
   order.orderStatus = 'ready_for_pickup';
   await order.save();
 
+  await recordActivity({
+    entityType: 'order',
+    entityId: order._id,
+    actorId: req.user._id,
+    actorRole: 'restaurant',
+    action: 'order.ready_for_pickup',
+    description: `Marked order ${order.orderId} ready for pickup`,
+    previousStatus: 'confirmed',
+    newStatus: 'ready_for_pickup',
+  });
+
   await createNotification({
     userId: order.customerId._id,
     title: 'Order Ready for Pickup',
-    message: `Your order ${order.orderId} is ready for pickup! Use pickup code ${order.pickupCode}.`,
+    message: `Your order ${order.orderId} is ready for pickup! Open your Pickup Pass to view your QR and verification code.`,
     type: 'order_ready',
     relatedId: order._id,
     relatedModel: 'Order',
@@ -386,9 +563,60 @@ export const markOrderReady = asyncHandler(async (req, res) => {
   return sendSuccess(res, 200, 'Order marked ready for pickup', { order });
 });
 
+export const getOrderPickupPass = asyncHandler(async (req, res) => {
+  const order = await Order.findById(req.params.id)
+    .select('+pickupCode')
+    .populate('restaurantId', 'restaurantName address phone');
+
+  if (!order) {
+    throw new AppError('Order not found', 404);
+  }
+
+  if (!order.customerId.equals(req.user._id)) {
+    throw new AppError('Only the owning customer can view this pickup pass.', 403);
+  }
+
+  if (['cancelled', 'rejected', 'expired'].includes(order.orderStatus)) {
+    throw new AppError(`Pickup pass is unavailable for ${order.orderStatus} orders.`, 400);
+  }
+
+  const verificationToken = signShortLivedPickupToken({
+    credentialType: 'order',
+    entityId: order._id,
+    ownerUserId: req.user._id,
+  });
+
+  return sendSuccess(res, 200, 'Protected pickup credential retrieved', {
+    pickupPass: {
+      orderId: order.orderId,
+      orderStatus: order.orderStatus,
+      paymentStatus: order.paymentStatus,
+      totalAmount: order.totalAmount,
+      pickupCode: order.pickupCode,
+      verificationToken,
+      qrPayload: JSON.stringify({
+        type: 'order',
+        orderId: order.orderId,
+        pickupCode: order.pickupCode,
+        token: verificationToken,
+      }),
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    },
+  });
+});
+
 export const verifyOrderPickup = asyncHandler(async (req, res) => {
-  const order = await getOrderWithOwnership(req.params.id, req.user);
-  if (!order.restaurantId.userId.equals(req.user._id)) {
+  await processListingExpirations();
+
+  const order = await Order.findById(req.params.id)
+    .select('+pickupCode')
+    .populate('customerId', 'name email phone')
+    .populate('restaurantId', 'userId restaurantName address phone');
+
+  if (!order) {
+    throw new AppError('Order not found', 404);
+  }
+  if (!order.restaurantId?.userId?.equals(req.user._id)) {
     throw new AppError('Only the owning restaurant can verify order pickup.', 403);
   }
 
@@ -396,11 +624,80 @@ export const verifyOrderPickup = asyncHandler(async (req, res) => {
     throw new AppError(`Cannot verify pickup for order with status '${order.orderStatus}'.`, 400);
   }
 
-  if (String(req.body.pickupCode).trim() !== String(order.pickupCode).trim()) {
-    throw new AppError('Invalid pickup verification code.', 400);
-  }
+  await verifyAndBurnPickupCredential({
+    credentialType: 'order',
+    entityId: order._id,
+    providedOtp: req.body.pickupCode,
+    legacyPlainOtp: order.pickupCode,
+  });
 
+  let verifiedOrder;
+  const now = new Date();
+  const pendingWasPaidNow = order.paymentStatus === 'pending';
   await runInTransaction(async (session) => {
+    const nextPaymentStatus = pendingWasPaidNow ? 'paid' : order.paymentStatus;
+    const setFields = {
+      orderStatus: 'completed',
+      pickedUpAt: now,
+      completedAt: now,
+      paymentStatus: nextPaymentStatus,
+    };
+    if (pendingWasPaidNow) {
+      setFields.paymentConfirmedBy = req.user._id;
+      setFields.paymentConfirmedAt = now;
+    }
+
+    const updateOp = { $set: setFields };
+    if (pendingWasPaidNow) {
+      updateOp.$push = {
+        paymentAuditHistory: {
+          status: 'paid',
+          method: order.paymentMethod || 'pay_at_pickup',
+          note: 'Pay at Pickup payment confirmed at OTP pickup handover',
+          actorId: req.user._id,
+          actorRole: 'restaurant',
+          timestamp: now,
+        },
+      };
+    }
+
+    const lockedOrder = await Order.findOneAndUpdate(
+      {
+        _id: order._id,
+        orderStatus: { $in: ['confirmed', 'ready_for_pickup'] },
+      },
+      updateOp,
+      { new: true, session }
+    );
+
+    if (!lockedOrder) {
+      throw new AppError('Order pickup has already been verified or order is not ready.', 409);
+    }
+
+    if (pendingWasPaidNow) {
+      await Payment.updateMany(
+        { orderId: order._id, paymentStatus: 'pending' },
+        {
+          $set: {
+            paymentStatus: 'paid',
+            confirmedBy: req.user._id,
+            confirmedAt: now,
+          },
+          $push: {
+            auditTrail: {
+              status: 'paid',
+              method: order.paymentMethod || 'pay_at_pickup',
+              note: 'Confirmed during pickup OTP verification',
+              actorId: req.user._id,
+              actorRole: 'restaurant',
+              timestamp: now,
+            },
+          },
+        },
+        { session }
+      );
+    }
+
     for (const item of order.items) {
       const listing = await FoodListing.findOneAndUpdate(
         { _id: item.foodListingId, quantityReserved: { $gte: item.quantity } },
@@ -413,12 +710,7 @@ export const verifyOrderPickup = asyncHandler(async (req, res) => {
       }
     }
 
-    order.orderStatus = 'completed';
-    order.completedAt = new Date();
-    if (order.paymentStatus === 'pending') {
-      order.paymentStatus = 'paid';
-    }
-    await order.save({ session });
+    verifiedOrder = lockedOrder;
   });
 
   await createNotification({
@@ -430,7 +722,28 @@ export const verifyOrderPickup = asyncHandler(async (req, res) => {
     relatedModel: 'Order',
   });
 
-  return sendSuccess(res, 200, 'Order pickup verified and completed', { order });
+  await recordAuditLog({
+    actorId: req.user._id,
+    actorRole: 'restaurant',
+    action: 'order.pickup_verified',
+    entityType: 'Order',
+    entityId: order._id,
+    summary: `Verified pickup completion for order ${order.orderId}`,
+    ipAddress: req.ip,
+  });
+
+  await recordActivity({
+    entityType: 'order',
+    entityId: order._id,
+    actorId: req.user._id,
+    actorRole: 'restaurant',
+    action: 'order.completed',
+    description: `Verified pickup & completed order ${order.orderId}`,
+    previousStatus: order.orderStatus,
+    newStatus: 'completed',
+  });
+
+  return sendSuccess(res, 200, 'Order pickup verified and completed', { order: verifiedOrder });
 });
 
 export const cancelOrder = asyncHandler(async (req, res) => {
@@ -453,12 +766,63 @@ export const cancelOrder = asyncHandler(async (req, res) => {
       );
     }
     order.orderStatus = 'cancelled';
+    order.cancelledAt = new Date();
     order.cancellationReason = req.body?.reason || 'Cancelled by customer';
+    const now = new Date();
     if (order.paymentStatus === 'paid') {
       order.paymentStatus = 'refunded';
+      order.paymentAuditHistory = order.paymentAuditHistory || [];
+      order.paymentAuditHistory.push({
+        status: 'refunded',
+        method: order.paymentMethod || 'pay_at_pickup',
+        note: 'Cancelled after payment; marked refunded',
+        actorId: req.user._id,
+        actorRole: req.user.role,
+        timestamp: now,
+      });
       await Payment.updateMany(
         { orderId: order._id, paymentStatus: 'paid' },
-        { paymentStatus: 'refunded' },
+        {
+          $set: { paymentStatus: 'refunded' },
+          $push: {
+            auditTrail: {
+              status: 'refunded',
+              method: order.paymentMethod || 'pay_at_pickup',
+              note: 'Order cancelled after payment',
+              actorId: req.user._id,
+              actorRole: req.user.role,
+              timestamp: now,
+            },
+          },
+        },
+        { session }
+      );
+    } else if (order.paymentStatus === 'pending') {
+      order.paymentStatus = 'cancelled';
+      order.paymentAuditHistory = order.paymentAuditHistory || [];
+      order.paymentAuditHistory.push({
+        status: 'cancelled',
+        method: order.paymentMethod || 'pay_at_pickup',
+        note: 'Order cancelled by customer; Pay at Pickup cancelled',
+        actorId: req.user._id,
+        actorRole: req.user.role,
+        timestamp: now,
+      });
+      await Payment.updateMany(
+        { orderId: order._id, paymentStatus: 'pending' },
+        {
+          $set: { paymentStatus: 'cancelled' },
+          $push: {
+            auditTrail: {
+              status: 'cancelled',
+              method: order.paymentMethod || 'pay_at_pickup',
+              note: 'Order cancelled by customer',
+              actorId: req.user._id,
+              actorRole: req.user.role,
+              timestamp: now,
+            },
+          },
+        },
         { session }
       );
     }
@@ -481,4 +845,18 @@ export const cancelOrder = asyncHandler(async (req, res) => {
   }
 
   return sendSuccess(res, 200, 'Order cancelled successfully', { order });
+});
+
+export const confirmOrderPayment = asyncHandler(async (req, res) => {
+  const { collectionMethod, collectionReference, note } = req.body || {};
+  const result = await confirmPickupPaymentInternal({
+    orderId: req.params.id,
+    actorUser: req.user,
+    collectionMethod,
+    collectionReference,
+    note,
+    ipAddress: req.ip,
+  });
+
+  return sendSuccess(res, 200, 'Pay at Pickup collection confirmed', result);
 });

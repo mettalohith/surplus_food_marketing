@@ -2,6 +2,50 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --sg-forest: #123B2A;
+  --sg-emerald: #16865A;
+  --sg-lime: #B8F36B;
+  --sg-ivory: #F7F8F2;
+  --sg-charcoal: #17231D;
+  --sg-sage: #DDE9DD;
+  --sg-amber: #F2B84B;
+  --sg-coral: #E56B61;
+  --sg-surface: #FFFFFF;
+  --sg-surface-muted: #EFF4EE;
+  --sg-text-muted: #4C5D54;
+  --sg-border: #D5E3D5;
+  --sg-shadow-sm: 0 1px 2px rgba(18, 59, 42, 0.05), 0 4px 12px -4px rgba(18, 59, 42, 0.07);
+  --sg-shadow-md: 0 4px 12px -2px rgba(18, 59, 42, 0.08), 0 16px 32px -12px rgba(18, 59, 42, 0.12);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--sg-ivory);
+  color: var(--sg-charcoal);
+  overflow-x: hidden;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--sg-emerald);
+  outline-offset: 2px;
+}
+
+.sg-glass {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.sg-glass-dark {
+  background: rgba(18, 59, 42, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
 .material-symbols-outlined {
   display: inline-block;
   width: 1em;
@@ -16,4 +60,17 @@
 
 .material-symbols-filled {
   font-variation-settings: 'FILL' 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

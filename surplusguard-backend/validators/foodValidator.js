@@ -30,7 +30,13 @@ export const createFoodValidator = [
     .withMessage('Invalid quantityUnit'),
   body('preparationDateTime')
     .isISO8601()
-    .withMessage('Valid preparationDateTime is required'),
+    .withMessage('Valid preparationDateTime is required')
+    .custom((value, { req }) => {
+      if (req.body.pickupDeadline && new Date(value).getTime() >= new Date(req.body.pickupDeadline).getTime()) {
+        throw new Error('preparationDateTime must be earlier than pickupDeadline');
+      }
+      return true;
+    }),
   body('pickupStartTime')
     .isISO8601()
     .withMessage('Valid pickupStartTime is required'),
@@ -43,6 +49,11 @@ export const createFoodValidator = [
       }
       return true;
     }),
+  body('storageInstructions')
+    .optional()
+    .trim()
+    .notEmpty()
+    .withMessage('storageInstructions cannot be empty when provided'),
   body('originalPrice').custom((value, { req }) => {
     if (req.body.listingType === 'discounted') {
       const num = Number(value);
@@ -96,6 +107,14 @@ export const updateFoodValidator = [
     .optional()
     .isFloat({ min: 0 })
     .withMessage('quantityAvailable cannot be negative'),
+  body('originalPrice')
+    .optional()
+    .isFloat({ min: 0 })
+    .withMessage('originalPrice must be a non-negative number'),
+  body('discountedPrice')
+    .optional()
+    .isFloat({ min: 0 })
+    .withMessage('discountedPrice must be a non-negative number'),
   body('pickupDeadline')
     .optional()
     .isISO8601()

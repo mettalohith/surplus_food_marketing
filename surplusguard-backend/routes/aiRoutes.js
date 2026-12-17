@@ -1,8 +1,9 @@
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import {
-  audioUploadMiddleware,
   getAIStatus,
+  testGeminiAuthentication,
+  getSafetySources,
   chatWithAssistant,
   askFoodSafetyAdvisor,
   listConversations,
@@ -36,8 +37,12 @@ const aiLimiter =
       });
 
 router.get('/status', getAIStatus);
+router.get('/test-auth', protect, authorize('admin'), testGeminiAuthentication);
+router.get('/safety/sources', getSafetySources);
 router.post('/chat', aiLimiter, optionalAuth, chatWithAssistant);
 router.post('/food-safety-advisor', aiLimiter, optionalAuth, askFoodSafetyAdvisor);
+router.post('/safety/query', aiLimiter, optionalAuth, askFoodSafetyAdvisor);
+router.get('/safety/history', protect, listConversations);
 router.post('/translate', aiLimiter, optionalAuth, translateContent);
 router.get('/recommendations', optionalAuth, getRecommendations);
 
@@ -62,7 +67,6 @@ router.post(
   protect,
   authorize('restaurant'),
   requireVerifiedAccount,
-  audioUploadMiddleware,
   processVoiceListing
 );
 

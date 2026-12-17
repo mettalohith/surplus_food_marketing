@@ -14,6 +14,7 @@ export const PickupConfirmationPage = () => {
   const { id } = useParams();
   const { showToast } = useToast();
   const [donation, setDonation] = useState(null);
+  const [pickupPass, setPickupPass] = useState(null);
   const [travelEstimate, setTravelEstimate] = useState(null);
   const [sharingLocation, setSharingLocation] = useState(false);
   const [updatingTracking, setUpdatingTracking] = useState(false);
@@ -26,17 +27,26 @@ export const PickupConfirmationPage = () => {
       setLoading(true);
       setError('');
       try {
+        let resolvedDonation = null;
         if (id) {
           const res = await donationService.getById(id);
-          if (active) setDonation(res.data?.donationRequest || null);
+          resolvedDonation = res.data?.donationRequest || null;
         } else {
           const res = await donationService.getMyRequests({ limit: 20 });
           const list = res.data?.requests || [];
-          const activeOne =
+          resolvedDonation =
             list.find((r) => ['ready_for_pickup', 'accepted', 'pending'].includes(r.status)) ||
             list[0] ||
             null;
-          if (active) setDonation(activeOne);
+        }
+        let passData = null;
+        if (resolvedDonation?._id && !['cancelled', 'rejected', 'expired'].includes(resolvedDonation.status)) {
+          const passRes = await donationService.getPickupPass(resolvedDonation._id).catch(() => null);
+          passData = passRes?.data?.pickupPass || null;
+        }
+        if (active) {
+          setDonation(resolvedDonation);
+          setPickupPass(passData);
         }
       } catch (err) {
         if (active) setError(extractErrorMessage(err, 'Unable to load pickup confirmation pass.'));
@@ -45,37 +55,7 @@ export const PickupConfirmationPage = () => {
       }
     };
     loadPass();
-    const handleTrackingUpdate = async (nextStatus) => {
-    if (!donation) return;
-    setUpdatingTracking(true);
-    try {
-      let coordsPayload = null;
-      if (sharingLocation && navigator.geolocation) {
-        coordsPayload = await new Promise((resolve) => {
-          navigator.geolocation.getCurrentPosition(
-            (pos) => resolve([pos.coords.longitude, pos.coords.latitude]),
-            () => resolve(null),
-            { timeout: 5000 }
-          );
-        });
-      }
-
-      const res = await marketplacePlusService.updateDonationTracking(donation._id, {
-        trackingStatus: nextStatus,
-        sharingConsent: sharingLocation && Boolean(coordsPayload),
-        coordinates: coordsPayload,
-      });
-      setDonation(res.data?.donationRequest);
-      if (res.data?.travelEstimate) setTravelEstimate(res.data.travelEstimate);
-      showToast(`Collection status updated to "${nextStatus.replace('_', ' ')}".`, 'success');
-    } catch (err) {
-      showToast(extractErrorMessage(err, 'Failed to update collection tracking.'), 'error');
-    } finally {
-      setUpdatingTracking(false);
-    }
-  };
-
-  return () => {
+    return () => {
       active = false;
     };
   }, [id]);
@@ -153,30 +133,39 @@ export const PickupConfirmationPage = () => {
               </p>
             </div>
 
-            <div className="w-full bg-surface-container-low border border-outline-variant rounded-lg p-gutter-lg flex flex-col sm:flex-row items-center justify-around gap-gutter-lg">
-              <div className="p-2 bg-surface border border-outline-variant rounded-md flex items-center justify-center">
-                <QRCodeSVG
-                  value={JSON.stringify({
-                    type: 'donation',
-                    donationId: donation.donationId,
-                    pickupCode: donation.pickupCode,
-                  })}
-                  size={120}
-                />
+            {pickupPass ? (
+              <div className="w-full bg-surface-container-low border border-outline-variant rounded-lg p-gutter-lg flex flex-col sm:flex-row items-center justify-around gap-gutter-lg">
+                <div className="p-2 bg-surface border border-outline-variant rounded-md flex items-center justify-center">
+                  <QRCodeSVG
+                    value={
+                      pickupPass.qrPayload ||
+                      JSON.stringify({
+                        type: 'donation',
+                        donationId: donation.donationId,
+                        pickupCode: pickupPass.pickupCode,
+                      })
+                    }
+                    size={120}
+                  />
+                </div>
+                <div className="flex flex-col gap-gutter-xs text-center sm:text-left">
+                  <span className="font-label text-label-md text-on-surface-variant">
+                    PROTECTED COLLECTION OTP
+                  </span>
+                  <span className="font-mono text-headline-lg text-primary tracking-widest tabular-nums">
+                    {pickupPass.pickupCode}
+                  </span>
+                  <span className="text-body-sm text-on-surface-variant">
+                    Donation ID:{' '}
+                    <strong className="font-mono text-on-surface">{donation.donationId}</strong>
+                  </span>
+                </div>
               </div>
-              <div className="flex flex-col gap-gutter-xs text-center sm:text-left">
-                <span className="font-label text-label-md text-on-surface-variant">
-                  COLLECTION OTP
-                </span>
-                <span className="font-mono text-headline-lg text-primary tracking-widest tabular-nums">
-                  {donation.pickupCode}
-                </span>
-                <span className="text-body-sm text-on-surface-variant">
-                  Donation ID:{' '}
-                  <strong className="font-mono text-on-surface">{donation.donationId}</strong>
-                </span>
+            ) : (
+              <div className="w-full bg-surface-container-low border border-outline-variant rounded-lg p-gutter-md text-body-sm text-on-surface-variant">
+                Collection credential is unavailable for {donation.status} donations.
               </div>
-            </div>
+            )}
 
             <div className="w-full text-left border border-outline-variant rounded-lg divide-y divide-outline-variant text-body-md">
               <div className="p-gutter-md flex justify-between">

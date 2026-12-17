@@ -4,6 +4,7 @@ import ErrorBanner from '../components/ErrorBanner';
 import aiService from '../services/aiService';
 import { useLanguage } from '../context/LanguageContext';
 import { extractErrorMessage } from '../services/api';
+import { startWebSpeechRecognition } from '../utils/webSpeech';
 
 const SAMPLE_QUESTIONS = [
   'How should cooked rice be stored?',
@@ -17,8 +18,21 @@ export const FoodSafetyAdvisorPage = () => {
   const { language } = useLanguage();
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
+  const [listening, setListening] = useState(false);
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
+
+  const handleVoiceQuestion = async () => {
+    setError('');
+    const langMap = { en: 'en-IN', te: 'te-IN', hi: 'hi-IN' };
+    await startWebSpeechRecognition({
+      lang: langMap[language] || 'en-IN',
+      onStart: () => setListening(true),
+      onResult: (transcript) => setQuestion(transcript),
+      onError: (msg) => setError(msg),
+      onEnd: () => setListening(false),
+    });
+  };
 
   const askAdvisor = async (qText) => {
     const q = String(qText || question).trim();
@@ -75,6 +89,22 @@ export const FoodSafetyAdvisorPage = () => {
               Ask a food safety or donation handling question
             </span>
             <div className="flex flex-col sm:flex-row gap-gutter-sm">
+              <button
+                type="button"
+                onClick={handleVoiceQuestion}
+                disabled={loading}
+                aria-label="Speak safety question"
+                className={`px-3 py-2.5 rounded border font-label text-label-sm inline-flex items-center justify-center gap-1 shrink-0 ${
+                  listening
+                    ? 'border-error bg-error-container text-on-error-container'
+                    : 'border-outline-variant text-on-surface hover:border-primary hover:text-primary'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[18px]">
+                  {listening ? 'graphic_eq' : 'mic'}
+                </span>
+                <span>{listening ? 'Listening...' : 'Voice'}</span>
+              </button>
               <input
                 type="text"
                 value={question}

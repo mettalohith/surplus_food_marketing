@@ -9,17 +9,24 @@ import donationService from '../../services/donationService';
 import marketplacePlusService from '../../services/marketplacePlusService';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorBanner from '../../components/ErrorBanner';
+import ReportIssueModal from '../../components/ReportIssueModal';
+import { StatusBadge } from '../../components/ui';
 import { extractErrorMessage, resolveAssetUrl } from '../../services/api';
 import {
   FALLBACK_FOOD_IMAGE,
   formatDateTime,
+  formatTimeAgo,
+  getListingTemporalState,
   toLocalDateTimeInputValue,
 } from '../../utils/formatters';
 
 export const DonationDetailsPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, demoMode } = useAuth();
+  const isNgoEnabled =
+    user?.verificationStatus === 'verified' ||
+    (user?.verificationStatus === 'demo_verified' && demoMode);
   const { showToast } = useToast();
   const { currentCoords, detectLiveLocation } = useLocationContext();
 
@@ -30,6 +37,7 @@ export const DonationDetailsPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const [form, setForm] = useState({
     requestedQuantity: 10,
@@ -151,9 +159,19 @@ export const DonationDetailsPage = () => {
               </div>
 
               <div className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
-                <h2 className="font-headline text-headline-md text-on-surface">
-                  {listing.foodName} ({listing.quantityAvailable} {listing.quantityUnit})
-                </h2>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h2 className="font-headline text-headline-md text-on-surface">
+                    {listing.foodName} ({listing.quantityAvailable} {listing.quantityUnit})
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setReportOpen(true)}
+                    className="inline-flex items-center gap-1 text-label-sm font-label text-error hover:underline"
+                  >
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">flag</span>
+                    <span>Report Issue</span>
+                  </button>
+                </div>
                 <p className="text-body-md text-on-surface-variant">
                   Offered by{' '}
                   <strong className="text-on-surface">
@@ -178,29 +196,65 @@ export const DonationDetailsPage = () => {
                 </div>
                 <p className="text-body-md text-on-surface-variant">{listing.description}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm text-body-sm">
-                  <div className="p-gutter-sm rounded bg-surface-container-low">
-                    <span className="text-on-surface-variant block">Preparation Time</span>
+                  <div className="p-gutter-sm rounded bg-surface-container-low border border-outline-variant">
+                    <span className="text-on-surface-variant block">
+                      Prepared At{' '}
+                      <span className="text-[11px]">
+                        {listing.isDemo ? '(Simulated Demo Data)' : '(Self-reported)'}
+                      </span>
+                    </span>
                     <strong className="text-on-surface">
-                      {formatDateTime(listing.preparationDateTime)}
+                      {formatDateTime(listing.preparedAt || listing.preparationDateTime)}
                     </strong>
                   </div>
-                  <div className="p-gutter-sm rounded bg-warning-container">
-                    <span className="text-on-warning-container block">Safe Pickup Deadline</span>
+                  <div className="p-gutter-sm rounded bg-surface-container-low border border-outline-variant">
+                    <span className="text-on-surface-variant block">
+                      Listed At{' '}
+                      <span className="text-[11px]">
+                        ({formatTimeAgo(listing.listedAt || listing.createdAt) || 'Server-recorded UTC'})
+                      </span>
+                    </span>
+                    <strong className="text-on-surface">
+                      {formatDateTime(listing.listedAt || listing.createdAt)}
+                    </strong>
+                  </div>
+                  <div className="p-gutter-sm rounded bg-warning-container border border-accent/40">
+                    <span className="text-on-warning-container block">
+                      Safe Pickup Deadline ({getListingTemporalState(listing).countdownText})
+                    </span>
                     <strong className="text-on-warning-container">
-                      {formatDateTime(listing.pickupDeadline)}
+                      {formatDateTime(listing.expiresAt || listing.pickupDeadline)}
                     </strong>
                   </div>
-                  <div className="p-gutter-sm rounded bg-surface-container-low">
-                    <span className="text-on-surface-variant block">Storage Details</span>
-                    <strong className="text-on-surface">
+                  <div className="p-gutter-sm rounded bg-surface-container-low border border-outline-variant">
+                    <span className="text-on-surface-variant block">Best Before &amp; Storage</span>
+                    <strong className="text-on-surface block">
+                      {formatDateTime(listing.bestBefore || listing.pickupDeadline)}
+                    </strong>
+                    <span className="text-label-sm text-on-surface-variant">
                       {listing.storageInstructions || 'Food-grade containers'}
-                    </strong>
+                    </span>
                   </div>
-                  <div className="p-gutter-sm rounded bg-surface-container-low">
-                    <span className="text-on-surface-variant block">Allergens</span>
-                    <strong className="text-on-surface">
-                      {listing.allergens?.length ? listing.allergens.join(', ') : 'None declared'}
-                    </strong>
+                  <div className="p-gutter-sm rounded bg-surface-container-low border border-outline-variant sm:col-span-2 flex items-center justify-between gap-2">
+                    <div>
+                      <span className="text-on-surface-variant block">Allergens</span>
+                      <strong className="text-on-surface">
+                        {listing.allergens?.length ? listing.allergens.join(', ') : 'None declared'}
+                      </strong>
+                    </div>
+                    <StatusBadge
+                      status={listing.restaurantId?.verificationStatus || 'verified'}
+                      label={
+                        listing.restaurantId?.verificationStatus === 'demo_verified'
+                          ? 'Demo Verified (Prototype)'
+                          : 'FSSAI Reviewed Kitchen'
+                      }
+                      icon={
+                        listing.restaurantId?.verificationStatus === 'demo_verified'
+                          ? 'check_circle'
+                          : 'verified'
+                      }
+                    />
                   </div>
                 </div>
               </div>
@@ -222,7 +276,13 @@ export const DonationDetailsPage = () => {
 
               <ErrorBanner message={error} />
 
-              {user?.verificationStatus !== 'verified' && (
+              {user?.verificationStatus === 'demo_verified' && demoMode && (
+                <div className="bg-success-container/70 border border-primary/30 text-on-success-container rounded p-gutter-sm text-body-sm">
+                  Demo Mode: Your NGO account is enabled for prototype testing and can request free donations.
+                </div>
+              )}
+
+              {!isNgoEnabled && (
                 <div className="bg-warning-container text-on-warning-container rounded p-gutter-sm text-body-sm">
                   Your NGO account must be verified by an administrator before submitting requests.
                 </div>
@@ -348,11 +408,7 @@ export const DonationDetailsPage = () => {
 
               <button
                 type="submit"
-                disabled={
-                  submitting ||
-                  user?.verificationStatus !== 'verified' ||
-                  listing.quantityAvailable <= 0
-                }
+                disabled={submitting || !isNgoEnabled || listing.quantityAvailable <= 0}
                 className="w-full bg-primary text-on-primary py-3 rounded font-label text-label-lg hover:bg-on-primary-container transition-colors disabled:opacity-60"
               >
                 {submitting ? 'Submitting Request...' : 'Request Donation'}
@@ -361,6 +417,14 @@ export const DonationDetailsPage = () => {
           </div>
         )}
       </main>
+      {listing && (
+        <ReportIssueModal
+          open={reportOpen}
+          onClose={() => setReportOpen(false)}
+          relatedListingId={listing._id}
+          title={`Report Donation Listing: ${listing.foodName}`}
+        />
+      )}
     </div>
   );
 };

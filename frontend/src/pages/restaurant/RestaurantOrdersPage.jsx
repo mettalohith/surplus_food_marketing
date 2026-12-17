@@ -4,6 +4,7 @@ import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorBanner from '../../components/ErrorBanner';
 import EmptyState from '../../components/EmptyState';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import { StatusBadge } from '../../components/ui';
 import orderService from '../../services/orderService';
 import { useToast } from '../../context/ToastContext';
 import { extractErrorMessage } from '../../services/api';
@@ -17,6 +18,9 @@ export const RestaurantOrdersPage = () => {
 
   const [otpOrder, setOtpOrder] = useState(null);
   const [otpInput, setOtpInput] = useState('');
+  const [payOrder, setPayOrder] = useState(null);
+  const [collectionMethod, setCollectionMethod] = useState('cash_on_pickup');
+  const [collectionRef, setCollectionRef] = useState('');
   const [rejectOrder, setRejectOrder] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
@@ -96,6 +100,25 @@ export const RestaurantOrdersPage = () => {
     }
   };
 
+  const handleConfirmPayment = async () => {
+    if (!payOrder) return;
+    setActionLoading(true);
+    try {
+      await orderService.confirmPayment(payOrder._id, {
+        collectionMethod,
+        collectionReference: collectionRef.trim(),
+      });
+      showToast('Pay at Pickup payment confirmed as PAID.', 'success');
+      setPayOrder(null);
+      setCollectionRef('');
+      loadOrders();
+    } catch (err) {
+      showToast(extractErrorMessage(err, 'Unable to confirm payment.'), 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const activeCount = orders.filter((o) =>
     ['pending', 'confirmed', 'ready_for_pickup'].includes(o.orderStatus)
   ).length;
@@ -165,15 +188,17 @@ export const RestaurantOrdersPage = () => {
                       {order.items.map((i) => `${i.quantity} × ${i.foodNameSnapshot}`).join(', ')}
                     </td>
                     <td className="px-gutter-md py-3.5 font-semibold tabular-nums">
-                      {formatCurrency(order.totalAmount)}
+                      <div>{formatCurrency(order.totalAmount)}</div>
+                      <StatusBadge
+                        status={order.paymentStatus}
+                        label={`Pay at Pickup: ${order.paymentStatus}`}
+                      />
                     </td>
                     <td className="px-gutter-md py-3.5 text-on-surface-variant">
                       {formatDateTime(order.createdAt)}
                     </td>
                     <td className="px-gutter-md py-3.5">
-                      <span className="px-2.5 py-0.5 rounded-full bg-surface-container font-label text-label-sm capitalize">
-                        {order.orderStatus.replace(/_/g, ' ')}
-                      </span>
+                      <StatusBadge status={order.orderStatus} />
                     </td>
                     <td className="px-gutter-md py-3.5">
                       <div className="flex flex-wrap gap-gutter-xs">
@@ -229,6 +254,20 @@ export const RestaurantOrdersPage = () => {
                             Verify Pickup
                           </button>
                         )}
+
+                        {order.paymentStatus === 'pending' &&
+                          ['confirmed', 'ready_for_pickup', 'completed'].includes(
+                            order.orderStatus
+                          ) && (
+                            <button
+                              type="button"
+                              disabled={actionLoading}
+                              onClick={() => setPayOrder(order)}
+                              className="px-2.5 py-1 rounded border border-primary-forest text-primary-forest font-label text-label-sm hover:bg-primary-container/50"
+                            >
+                              Confirm Payment
+                            </button>
+                          )}
                       </div>
                     </td>
                   </tr>
@@ -282,6 +321,38 @@ export const RestaurantOrdersPage = () => {
           placeholder="Optional rejection reason"
           className="rounded border border-outline-variant px-gutter-md py-2 text-body-sm"
         />
+      </ConfirmDialog>
+      {/* Confirm Pay at Pickup Modal */}
+      <ConfirmDialog
+        open={Boolean(payOrder)}
+        title={`Confirm Payment Collected for ${payOrder?.orderId}`}
+        message={`Record counter collection of ${formatCurrency(payOrder?.totalAmount || 0)} and update payment status from PENDING to PAID.`}
+        confirmLabel="Confirm Payment"
+        loading={actionLoading}
+        onCancel={() => {
+          setPayOrder(null);
+          setCollectionRef('');
+        }}
+        onConfirm={handleConfirmPayment}
+      >
+        <div className="flex flex-col gap-2">
+          <select
+            value={collectionMethod}
+            onChange={(e) => setCollectionMethod(e.target.value)}
+            className="rounded border border-outline-variant px-gutter-md py-2 text-body-sm"
+          >
+            <option value="cash_on_pickup">Cash Collected at Counter</option>
+            <option value="upi_on_pickup">UPI Collected at Counter</option>
+            <option value="pay_at_pickup">Other Counter Collection</option>
+          </select>
+          <input
+            type="text"
+            value={collectionRef}
+            onChange={(e) => setCollectionRef(e.target.value)}
+            placeholder="Optional counter receipt / UPI ref..."
+            className="rounded border border-outline-variant px-gutter-md py-2 text-body-sm"
+          />
+        </div>
       </ConfirmDialog>
     </PortalLayout>
   );

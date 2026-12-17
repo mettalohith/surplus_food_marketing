@@ -1,5 +1,5 @@
 import { AppError } from '../utils/apiResponse.js';
-import { generateText, getConfiguredProvider, parseJSONFromLLM } from './aiProviderService.js';
+import { generateText, parseJSONFromLLM } from './aiProviderService.js';
 
 const VALID_CATEGORIES = [
   'meals',
@@ -16,87 +16,21 @@ const VALID_CATEGORIES = [
 const VALID_UNITS = ['portions', 'plates', 'boxes', 'packs', 'kg', 'liters', 'pieces'];
 
 /**
- * Transcribe uploaded audio buffer via OpenAI Whisper or Gemini audio input when provided.
+ * Extract structured food listing fields from multilingual Web Speech transcript (English, Telugu, Hindi)
+ * using Google Gemini. Strictly never invents missing values.
  */
-export const transcribeAudioBuffer = async (file, languageHint = '') => {
-  const provider = getConfiguredProvider();
-  const sttKey = process.env.SPEECH_TO_TEXT_API_KEY || process.env.OPENAI_API_KEY;
-
-  if (sttKey && (provider === 'openai' || process.env.SPEECH_TO_TEXT_API_KEY)) {
-    const form = new FormData();
-    const blob = new Blob([file.buffer], { type: file.mimetype || 'audio/webm' });
-    form.append('file', blob, file.originalname || 'voice.webm');
-    form.append('model', process.env.SPEECH_TO_TEXT_MODEL || 'whisper-1');
-    if (languageHint && ['en', 'te', 'hi'].includes(languageHint)) {
-      form.append('language', languageHint);
-    }
-
-    const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${sttKey}` },
-      body: form,
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new AppError(data?.error?.message || 'Speech-to-text transcription failed.', 502);
-    }
-    return data.text || '';
-  }
-
-  if (provider === 'gemini' && process.env.GEMINI_API_KEY) {
-    const model = process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${process.env.GEMINI_API_KEY}`;
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: 'Transcribe the spoken audio accurately in its original language (English, Telugu, or Hindi). Return only the transcript text.',
-              },
-              {
-                inlineData: {
-                  mimeType: file.mimetype || 'audio/webm',
-                  data: file.buffer.toString('base64'),
-                },
-              },
-            ],
-          },
-        ],
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new AppError(data?.error?.message || 'Gemini audio transcription failed.', 502);
-    }
-    return data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
-  }
-
-  throw new AppError(
-    'Speech-to-text service is not configured. Set GEMINI_API_KEY or SPEECH_TO_TEXT_API_KEY / OPENAI_API_KEY in backend .env, or use browser speech recognition.',
-    503
-  );
-};
-
-/**
- * Extract structured food listing fields from multilingual voice transcript (English, Telugu, Hindi).
- * Strictly never invents missing values.
- */
-export const parseVoiceListing = async ({ transcript, audioFile, languageHint = '' }) => {
-  let finalTranscript = String(transcript || '').trim();
-
-  if (!finalTranscript && audioFile) {
-    finalTranscript = await transcribeAudioBuffer(audioFile, languageHint);
-  }
-
+export const parseVoiceListing = async ({ transcript, languageHint = '' }) => {
+  const finalTranscript = String(transcript || '').trim();
   if (!finalTranscript) {
-    throw new AppError('Provide either a voice audio file or recognized speech transcript.', 400);
+    throw new AppError(
+      'Speech transcript is required. Capture audio using the browser microphone or type your description.',
+      400
+    );
   }
 
-  const systemPrompt = `You extract structured surplus food listing fields from a restaurant's spoken text in English, Telugu, or Hindi.
+  const systemPrompt = `You extract structured surplus food listing fields from a restaurant's spoken text in English, Telugu, or Hindi${
+    languageHint ? ` (language hint: ${languageHint})` : ''
+  }.
 Return ONLY a JSON object:
 {
   "detectedLanguage": "en" | "te" | "hi",
@@ -119,15 +53,15 @@ STRICT RULES:
 
   const response = await generateText({
     systemPrompt,
-    messages: [{ role: 'user', content: `Spoken input: "${finalTranscript}"` }],
-    temperature: 0,
-    maxTokens: 600,
+    messages: [{ role: 'user', content: finalTranscript }],
+    temperature: 0.1,
+    maxTokens: 500,
     jsonMode: true,
   });
 
   const parsed = parseJSONFromLLM(response.text);
 
-  const structured = {
+  const normalized = {
     transcript: finalTranscript,
     detectedLanguage: ['en', 'te', 'hi'].includes(parsed.detectedLanguage)
       ? parsed.detectedLanguage
@@ -135,41 +69,43 @@ STRICT RULES:
     foodName: parsed.foodName ? String(parsed.foodName).trim() : null,
     category: VALID_CATEGORIES.includes(parsed.category) ? parsed.category : null,
     quantityAvailable:
-      typeof parsed.quantityAvailable === 'number' && parsed.quantityAvailable > 0
-        ? parsed.quantityAvailable
+      parsed.quantityAvailable !== null &&
+      parsed.quantityAvailable !== undefined &&
+      !Number.isNaN(Number(parsed.quantityAvailable))
+        ? Number(parsed.quantityAvailable)
         : null,
     quantityUnit: VALID_UNITS.includes(parsed.quantityUnit) ? parsed.quantityUnit : null,
-    listingType: ['discounted', 'donation'].includes(parsed.listingType)
-      ? parsed.listingType
-      : null,
+    listingType: ['discounted', 'donation'].includes(parsed.listingType) ? parsed.listingType : null,
     discountedPrice:
-      typeof parsed.discountedPrice === 'number' && parsed.discountedPrice >= 0
-        ? parsed.discountedPrice
+      parsed.discountedPrice !== null &&
+      parsed.discountedPrice !== undefined &&
+      !Number.isNaN(Number(parsed.discountedPrice))
+        ? Number(parsed.discountedPrice)
         : null,
     originalPrice:
-      typeof parsed.originalPrice === 'number' && parsed.originalPrice > 0
-        ? parsed.originalPrice
+      parsed.originalPrice !== null &&
+      parsed.originalPrice !== undefined &&
+      !Number.isNaN(Number(parsed.originalPrice))
+        ? Number(parsed.originalPrice)
         : null,
     preparationDateTime: parsed.preparationDateTime || null,
     pickupDeadline: parsed.pickupDeadline || null,
-    description: parsed.description ? String(parsed.description).trim() : null,
+    description: parsed.description ? String(parsed.description).trim() : finalTranscript,
   };
 
   const missingFields = [];
-  if (!structured.foodName) missingFields.push('foodName');
-  if (!structured.category) missingFields.push('category');
-  if (!structured.quantityAvailable) missingFields.push('quantityAvailable');
-  if (!structured.listingType) missingFields.push('listingType');
-  if (structured.listingType === 'discounted' && !structured.originalPrice) {
-    missingFields.push('originalPrice');
+  if (!normalized.foodName) missingFields.push('foodName');
+  if (!normalized.quantityAvailable) missingFields.push('quantityAvailable');
+  if (!normalized.preparationDateTime) missingFields.push('preparationDateTime');
+  if (!normalized.pickupDeadline) missingFields.push('pickupDeadline');
+  if (normalized.listingType !== 'donation') {
+    if (normalized.discountedPrice === null) missingFields.push('discountedPrice');
+    if (normalized.originalPrice === null) missingFields.push('originalPrice');
   }
-  if (!structured.preparationDateTime) missingFields.push('preparationDateTime');
-  if (!structured.pickupDeadline) missingFields.push('pickupDeadline');
-  missingFields.push('foodSafetyDeclaration');
 
   return {
-    ...structured,
+    ...normalized,
     missingFields,
-    requiresManualConfirmation: true,
+    requiresManualReview: true,
   };
 };

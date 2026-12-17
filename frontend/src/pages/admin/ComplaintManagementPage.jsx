@@ -4,6 +4,7 @@ import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorBanner from '../../components/ErrorBanner';
 import EmptyState from '../../components/EmptyState';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import { StatusBadge } from '../../components/ui';
 import adminService from '../../services/adminService';
 import { useToast } from '../../context/ToastContext';
 import { extractErrorMessage, resolveAssetUrl } from '../../services/api';
@@ -16,6 +17,7 @@ export const ComplaintManagementPage = () => {
 
   const [resolveTarget, setResolveTarget] = useState(null);
   const [adminResponse, setAdminResponse] = useState('');
+  const [investigationNotes, setInvestigationNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const loadComplaints = useCallback(async () => {
@@ -46,11 +48,13 @@ export const ComplaintManagementPage = () => {
           (resolveTarget.issueRefund
             ? 'Refund issued and complaint resolved.'
             : 'Reviewed and closed by administrator.'),
+        investigationNotes: investigationNotes || undefined,
         issueRefund: Boolean(resolveTarget.issueRefund),
       });
       showToast('Complaint updated and reporter notified.', 'success');
       setResolveTarget(null);
       setAdminResponse('');
+      setInvestigationNotes('');
       loadComplaints();
     } catch (err) {
       showToast(extractErrorMessage(err, 'Failed to update complaint.'), 'error');
@@ -93,13 +97,14 @@ export const ComplaintManagementPage = () => {
                   <span className="font-mono text-mono-md font-semibold text-on-surface">
                     #{cmp._id.slice(-6).toUpperCase()}
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-surface-container font-label text-label-sm capitalize">
-                    {cmp.status.replace(/_/g, ' ')}
-                  </span>
+                  <StatusBadge status={cmp.status} />
                 </div>
                 <span className="text-body-sm text-on-surface-variant capitalize">
                   Category: {cmp.category.replace(/_/g, ' ')}
                   {cmp.relatedOrderId?.orderId && ` • Order ${cmp.relatedOrderId.orderId}`}
+                  {cmp.relatedDonationId?.donationId &&
+                    ` • Donation ${cmp.relatedDonationId.donationId}`}
+                  {cmp.relatedListingId?.foodName && ` • Listing ${cmp.relatedListingId.foodName}`}
                 </span>
               </div>
 
@@ -113,6 +118,11 @@ export const ComplaintManagementPage = () => {
                 {cmp.adminResponse && (
                   <p className="text-body-sm text-primary mt-1">
                     Admin Response: {cmp.adminResponse}
+                  </p>
+                )}
+                {cmp.investigationNotes && (
+                  <p className="text-body-sm text-on-surface-variant mt-1 bg-surface-container-low rounded px-2.5 py-1.5">
+                    Investigation Notes: {cmp.investigationNotes}
                   </p>
                 )}
               </div>
@@ -199,16 +209,26 @@ export const ComplaintManagementPage = () => {
         onCancel={() => {
           setResolveTarget(null);
           setAdminResponse('');
+          setInvestigationNotes('');
         }}
         onConfirm={handleResolve}
       >
-        <textarea
-          rows={3}
-          value={adminResponse}
-          onChange={(e) => setAdminResponse(e.target.value)}
-          placeholder="Admin resolution notes..."
-          className="rounded border border-outline-variant px-gutter-md py-2 text-body-sm"
-        />
+        <div className="flex flex-col gap-2">
+          <textarea
+            rows={3}
+            value={adminResponse}
+            onChange={(e) => setAdminResponse(e.target.value)}
+            placeholder="Admin resolution notes sent to reporter..."
+            className="rounded border border-outline-variant px-gutter-md py-2 text-body-sm"
+          />
+          <textarea
+            rows={2}
+            value={investigationNotes}
+            onChange={(e) => setInvestigationNotes(e.target.value)}
+            placeholder="Internal investigation notes (optional)..."
+            className="rounded border border-outline-variant px-gutter-md py-2 text-body-sm"
+          />
+        </div>
       </ConfirmDialog>
     </PortalLayout>
   );

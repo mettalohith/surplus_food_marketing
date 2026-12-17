@@ -9,6 +9,7 @@ export const errorHandler = (err, _req, res, _next) => {
   let statusCode = err.statusCode || 500;
   let message = err.message || 'Internal server error';
   let data = err.data || null;
+  let code = err.code || null;
 
   // Mongoose invalid ObjectId
   if (err.name === 'CastError') {
@@ -37,7 +38,7 @@ export const errorHandler = (err, _req, res, _next) => {
   if (err instanceof multer.MulterError) {
     statusCode = 400;
     if (err.code === 'LIMIT_FILE_SIZE') {
-      message = 'Uploaded file exceeds the 5MB size limit.';
+      message = 'Uploaded file exceeds the allowed size limit (5MB for images, 15MB for knowledge documents).';
     } else {
       message = `File upload error: ${err.message}`;
     }
@@ -46,6 +47,7 @@ export const errorHandler = (err, _req, res, _next) => {
   // JWT errors
   if (err.name === 'JsonWebTokenError' || err.name === 'TokenExpiredError') {
     statusCode = 401;
+    code = 'AUTH_TOKEN_INVALID';
     message = 'Invalid or expired authentication token.';
   }
 
@@ -53,5 +55,5 @@ export const errorHandler = (err, _req, res, _next) => {
     console.error(err);
   }
 
-  return sendError(res, statusCode, message, data);
+  return sendError(res, statusCode, message, data, code);
 };

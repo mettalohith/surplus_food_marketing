@@ -9,6 +9,7 @@ import SurplusGuardAIChatbot from './components/SurplusGuardAIChatbot';
 
 // Public & Auth Pages
 import LandingPage from './pages/LandingPage';
+import DonationsPage from './pages/DonationsPage';
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
 import FoodSafetyAdvisorPage from './pages/FoodSafetyAdvisorPage';
@@ -44,11 +45,13 @@ import NgoProfilePage from './pages/ngo/NgoProfilePage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
 import VerificationManagementPage from './pages/admin/VerificationManagementPage';
 import AdminUsersPage from './pages/admin/AdminUsersPage';
+import AdminPartnersPage from './pages/admin/AdminPartnersPage';
 import ListingManagementPage from './pages/admin/ListingManagementPage';
 import AdminTransactionsPage from './pages/admin/AdminTransactionsPage';
 import ComplaintManagementPage from './pages/admin/ComplaintManagementPage';
 import PlatformAnalyticsPage from './pages/admin/PlatformAnalyticsPage';
 import KnowledgeBasePage from './pages/admin/KnowledgeBasePage';
+import AdminDemoAndSettingsPage from './pages/admin/AdminDemoAndSettingsPage';
 
 export function App() {
   return (
@@ -64,6 +67,7 @@ export function App() {
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
                 <Route path="/explore" element={<ExploreFoodPage />} />
+                <Route path="/donations" element={<DonationsPage />} />
                 <Route path="/food/:id" element={<FoodDetailsPage />} />
                 <Route path="/cart" element={<ShoppingCartPage />} />
                 <Route path="/food-safety-advisor" element={<FoodSafetyAdvisorPage />} />
@@ -205,7 +209,31 @@ export function App() {
                 path="/ngo/requests"
                 element={
                   <ProtectedRoute allowedRoles={['ngo']}>
-                    <NgoRequestsPage />
+                    <NgoRequestsPage mode="all" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/ngo/approved"
+                element={
+                  <ProtectedRoute allowedRoles={['ngo']}>
+                    <NgoRequestsPage mode="approved" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/ngo/schedule"
+                element={
+                  <ProtectedRoute allowedRoles={['ngo']}>
+                    <NgoRequestsPage mode="schedule" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/ngo/history"
+                element={
+                  <ProtectedRoute allowedRoles={['ngo']}>
+                    <NgoRequestsPage mode="history" />
                   </ProtectedRoute>
                 }
               />
@@ -260,6 +288,30 @@ export function App() {
                 }
               />
               <Route
+                path="/admin/restaurants"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AdminPartnersPage mode="restaurants" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/ngos"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AdminPartnersPage mode="ngos" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/customers"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AdminPartnersPage mode="customers" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path="/admin/listings"
                 element={
                   <ProtectedRoute allowedRoles={['admin']}>
@@ -271,7 +323,39 @@ export function App() {
                 path="/admin/transactions"
                 element={
                   <ProtectedRoute allowedRoles={['admin']}>
-                    <AdminTransactionsPage />
+                    <AdminTransactionsPage initialTab="orders" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/orders"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AdminTransactionsPage initialTab="orders" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/donations"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AdminTransactionsPage initialTab="donations" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/demo-data"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AdminDemoAndSettingsPage mode="demo" />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/settings"
+                element={
+                  <ProtectedRoute allowedRoles={['admin']}>
+                    <AdminDemoAndSettingsPage mode="settings" />
                   </ProtectedRoute>
                 }
               />

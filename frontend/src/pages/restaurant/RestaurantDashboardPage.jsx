@@ -1,19 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PortalLayout from '../../layouts/PortalLayout';
-import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorBanner from '../../components/ErrorBanner';
+import { StatCard, DashboardSkeleton, StatusBadge, DataTable } from '../../components/ui';
 import restaurantService from '../../services/restaurantService';
 import orderService from '../../services/orderService';
 import donationService from '../../services/donationService';
+import activityService from '../../services/activityService';
+import ActivityTimeline from '../../components/ActivityTimeline';
+import { useAuth } from '../../context/AuthContext';
 import { extractErrorMessage } from '../../services/api';
 import { formatCurrency, formatDateTime } from '../../utils/formatters';
 
 export const RestaurantDashboardPage = () => {
+  const { demoMode } = useAuth();
   const [stats, setStats] = useState(null);
   const [recentOrders, setRecentOrders] = useState([]);
   const [recentDonations, setRecentDonations] = useState([]);
   const [listings, setListings] = useState([]);
+  const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -21,16 +26,18 @@ export const RestaurantDashboardPage = () => {
     setLoading(true);
     setError('');
     try {
-      const [dashRes, ordRes, donRes, listRes] = await Promise.all([
+      const [dashRes, ordRes, donRes, listRes, actRes] = await Promise.all([
         restaurantService.getDashboard(),
         orderService.getRestaurantOrders({ limit: 4 }),
         donationService.getRestaurantRequests({ limit: 4 }),
         restaurantService.getMyListings({ limit: 6 }),
+        activityService.getTimeline({ scope: 'restaurant', limit: 10 }).catch(() => ({ data: { activities: [] } })),
       ]);
       setStats(dashRes.data);
       setRecentOrders(ordRes.data?.orders || []);
       setRecentDonations(donRes.data?.requests || []);
       setListings(listRes.data?.listings || []);
+      setActivities(actRes.data?.activities || []);
     } catch (err) {
       setError(extractErrorMessage(err, 'Failed to load restaurant dashboard.'));
     } finally {
@@ -60,61 +67,93 @@ export const RestaurantDashboardPage = () => {
     >
       <ErrorBanner message={error} onRetry={loadDashboard} />
 
-      {stats && stats.verificationStatus !== 'verified' && (
+      {stats && stats.verificationStatus === 'demo_verified' && (stats.demoMode ?? demoMode) && (
+        <div className="bg-success-container/70 border border-primary/30 text-on-success-container rounded-lg p-gutter-md flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div className="flex items-center gap-gutter-sm">
+            <span className="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">
+              check_circle
+            </span>
+            <span className="text-body-md font-medium">
+              Demo Mode: Your restaurant account is enabled for prototype testing. You can now publish surplus food listings.
+            </span>
+          </div>
+          <StatusBadge status="demo_verified" icon="check_circle" />
+        </div>
+      )}
+
+      {stats && stats.verificationStatus === 'demo_verified' && !(stats.demoMode ?? demoMode) && (
         <div className="bg-warning-container border border-accent text-on-warning-container rounded-lg p-gutter-md flex items-center gap-gutter-sm">
           <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
             hourglass_top
           </span>
           <span className="text-body-md font-medium">
-            Your restaurant verification is currently <strong>{stats.verificationStatus}</strong>.
-            An administrator must approve your FSSAI license before you can publish listings.
+            Demo Mode is currently disabled. Your <strong>Demo Verified</strong> account requires
+            administrator FSSAI approval before publishing live listings.
           </span>
         </div>
       )}
 
+      {stats &&
+        stats.verificationStatus !== 'verified' &&
+        stats.verificationStatus !== 'demo_verified' && (
+          <div className="bg-warning-container border border-accent text-on-warning-container rounded-lg p-gutter-md flex items-center gap-gutter-sm">
+            <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+              hourglass_top
+            </span>
+            <span className="text-body-md font-medium">
+              Your restaurant verification is currently <strong>{stats.verificationStatus}</strong>.
+              An administrator must approve your FSSAI license before you can publish listings.
+            </span>
+          </div>
+        )}
+
       {loading ? (
-        <LoadingSpinner label="Loading restaurant portal..." />
+        <DashboardSkeleton />
       ) : (
         <>
           {/* Summary Cards */}
-          <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-gutter-md">
-            <article className="bg-surface border border-outline-variant rounded-lg p-gutter-md shadow-sm">
-              <span className="text-body-sm text-on-surface-variant">Active Food Listings</span>
-              <p className="font-headline text-headline-md text-on-surface mt-gutter-xs tabular-nums">
-                {stats?.activeListings ?? 0}
-              </p>
-              <span className="text-label-sm text-primary font-label">Live on marketplace</span>
-            </article>
-            <article className="bg-surface border border-outline-variant rounded-lg p-gutter-md shadow-sm">
-              <span className="text-body-sm text-on-surface-variant">Total Orders</span>
-              <p className="font-headline text-headline-md text-on-surface mt-gutter-xs tabular-nums">
-                {stats?.totalDiscountedOrders ?? 0}
-              </p>
-              <span className="text-label-sm text-on-surface-variant">Discounted channel</span>
-            </article>
-            <article className="bg-surface border border-outline-variant rounded-lg p-gutter-md shadow-sm">
-              <span className="text-body-sm text-on-surface-variant">Completed Sales</span>
-              <p className="font-headline text-headline-md text-on-surface mt-gutter-xs tabular-nums">
-                {stats?.completedSales ?? 0}
-              </p>
-              <span className="text-label-sm text-primary font-label">Verified pickups</span>
-            </article>
-            <article className="bg-surface border border-outline-variant rounded-lg p-gutter-md shadow-sm">
-              <span className="text-body-sm text-on-surface-variant">Completed Donations</span>
-              <p className="font-headline text-headline-md text-on-surface mt-gutter-xs tabular-nums">
-                {stats?.donationsCompleted ?? 0}
-              </p>
-              <span className="text-label-sm text-on-surface-variant">Collected by NGOs</span>
-            </article>
-            <article className="bg-primary-container border border-outline-variant rounded-lg p-gutter-md shadow-sm">
-              <span className="text-body-sm text-on-primary-container">Revenue Recovered</span>
-              <p className="font-headline text-headline-md text-on-primary-container mt-gutter-xs tabular-nums">
-                {formatCurrency(stats?.revenueRecovered ?? 0)}
-              </p>
-              <span className="text-label-sm text-on-primary-container font-label">
-                From completed sales
-              </span>
-            </article>
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-gutter-md">
+            <StatCard
+              icon="inventory_2"
+              label="Total Listings"
+              value={stats?.totalListings ?? listings.length}
+              hint={`${stats?.activeListings ?? 0} live now`}
+            />
+            <StatCard
+              variant="sage"
+              icon="storefront"
+              label="Active Listings"
+              value={stats?.activeListings ?? 0}
+              hint="Visible on marketplace"
+            />
+            <StatCard
+              variant="amber"
+              icon="pending_actions"
+              label="Pending Orders"
+              value={stats?.pendingOrders ?? 0}
+              hint={`${stats?.totalDiscountedOrders ?? 0} total orders`}
+            />
+            <StatCard
+              icon="task_alt"
+              label="Completed Sales"
+              value={stats?.completedSales ?? 0}
+              hint="Verified pickups"
+            />
+            <StatCard
+              variant="sage"
+              icon="volunteer_activism"
+              label="Donations Completed"
+              value={stats?.donationsCompleted ?? 0}
+              hint={`${stats?.pendingDonations ?? 0} active requests`}
+            />
+            <StatCard
+              variant="forest"
+              icon="currency_rupee"
+              label="Revenue Recovered"
+              value={stats?.revenueRecovered ?? 0}
+              prefix="₹"
+              hint="From completed sales"
+            />
           </section>
 
           {/* Recent Orders & Recent Donation Requests */}
@@ -271,9 +310,7 @@ export const RestaurantDashboardPage = () => {
                           {formatDateTime(item.pickupDeadline)}
                         </td>
                         <td className="px-gutter-md py-3">
-                          <span className="px-2.5 py-0.5 rounded-full bg-surface-container font-label text-label-sm capitalize">
-                            {item.status.replace(/_/g, ' ')}
-                          </span>
+                          <StatusBadge status={item.status} />
                         </td>
                       </tr>
                     ))}
@@ -281,6 +318,67 @@ export const RestaurantDashboardPage = () => {
                 </table>
               </div>
             )}
+          </section>
+
+          {stats?.listingPerformance?.length > 0 && (
+            <section className="flex flex-col gap-gutter-sm">
+              <h2 className="font-headline text-title-lg text-on-surface">
+                Food Listing Performance
+              </h2>
+              <DataTable
+                data={stats.listingPerformance}
+                emptyText="No listing performance data yet."
+                columns={[
+                  {
+                    key: 'foodName',
+                    label: 'Listing',
+                    sortable: true,
+                    render: (row) => (
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-on-surface">{row.foodName}</span>
+                        <StatusBadge
+                          status={row.listingType}
+                          label={row.listingType === 'donation' ? 'Donation' : 'Discounted'}
+                        />
+                      </div>
+                    ),
+                  },
+                  {
+                    key: 'quantityAvailable',
+                    label: 'Available',
+                    sortable: true,
+                    render: (row) => <span className="tabular-nums">{row.quantityAvailable}</span>,
+                  },
+                  {
+                    key: 'quantityReserved',
+                    label: 'Reserved',
+                    sortable: true,
+                    render: (row) => (
+                      <span className="tabular-nums">{row.quantityReserved ?? 0}</span>
+                    ),
+                  },
+                  {
+                    key: 'quantityCompleted',
+                    label: 'Completed',
+                    sortable: true,
+                    render: (row) => (
+                      <span className="tabular-nums font-medium text-primary">
+                        {row.quantityCompleted ?? 0}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: 'status',
+                    label: 'Status',
+                    render: (row) => <StatusBadge status={row.status} />,
+                  },
+                ]}
+              />
+            </section>
+          )}
+
+          <section className="bg-surface border border-outline-variant rounded-lg p-gutter-lg">
+            <ActivityTimeline items={activities} title="Recent Kitchen Activity Timeline" />
           </section>
         </>
       )}

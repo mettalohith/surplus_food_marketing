@@ -23,8 +23,11 @@ logs/
 *.log
 coverage/
 
-# OS & IDE files
+# OS, Vercel & IDE files
+.vercel/
+**/.vercel/
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+*.tmp

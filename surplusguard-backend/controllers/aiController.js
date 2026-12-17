@@ -1,4 +1,3 @@
-import multer from 'multer';
 import { AppError, asyncHandler, sendSuccess } from '../utils/apiResponse.js';
 import {
   handleUserChat,
@@ -14,20 +13,41 @@ import {
   getUserPreferences,
   upsertUserPreferences,
 } from '../services/recommendationService.js';
-import { isLLMConfigured, getConfiguredProvider } from '../services/aiProviderService.js';
+import {
+  isLLMConfigured,
+  getConfiguredProvider,
+  hasValidGeminiKeyFormat,
+  verifyGeminiAuth,
+} from '../services/aiProviderService.js';
 import { getVectorBackendType } from '../services/vectorSearchService.js';
-
-export const audioUploadMiddleware = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 },
-}).single('audio');
+import KnowledgeDocument from '../models/KnowledgeDocument.js';
 
 export const getAIStatus = asyncHandler(async (_req, res) => {
   return sendSuccess(res, 200, 'AI subsystem configuration status', {
     llmConfigured: isLLMConfigured(),
+    keyFormatValid: hasValidGeminiKeyFormat(),
     provider: getConfiguredProvider(),
+    model: (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim(),
+    embeddingModel: (process.env.EMBEDDING_MODEL || 'gemini-embedding-001').trim(),
     vectorBackend: getVectorBackendType(),
   });
+});
+
+export const testGeminiAuthentication = asyncHandler(async (_req, res) => {
+  const diagnostic = await verifyGeminiAuth();
+  return sendSuccess(
+    res,
+    diagnostic.authStatus === 'ok' ? 200 : 200,
+    diagnostic.diagnosticMessage,
+    diagnostic
+  );
+});
+
+export const getSafetySources = asyncHandler(async (_req, res) => {
+  const sources = await KnowledgeDocument.find({ status: 'indexed' })
+    .select('title category sourceUrl isOfficialGuidance chunkCount createdAt')
+    .sort({ isOfficialGuidance: -1, createdAt: -1 });
+  return sendSuccess(res, 200, 'Indexed knowledge base sources retrieved', { sources });
 });
 
 export const chatWithAssistant = asyncHandler(async (req, res) => {
@@ -35,6 +55,9 @@ export const chatWithAssistant = asyncHandler(async (req, res) => {
 
   if (!message || !String(message).trim()) {
     throw new AppError('Message is required.', 400);
+  }
+  if (String(message).trim().length > 2000) {
+    throw new AppError('Question cannot exceed 2000 characters.', 400);
   }
 
   if (req.user) {
@@ -75,6 +98,9 @@ export const askFoodSafetyAdvisor = asyncHandler(async (req, res) => {
   if (!question || !String(question).trim()) {
     throw new AppError('Question is required.', 400);
   }
+  if (String(question).trim().length > 2000) {
+    throw new AppError('Question cannot exceed 2000 characters.', 400);
+  }
 
   const ragResult = await answerWithRAG({
     question: String(question).trim(),
@@ -111,7 +137,6 @@ export const processVoiceListing = asyncHandler(async (req, res) => {
   const { transcript, languageHint } = req.body;
   const result = await parseVoiceListing({
     transcript,
-    audioFile: req.file,
     languageHint,
   });
   return sendSuccess(res, 200, 'Voice food listing parsed into structured fields', result);

@@ -10,6 +10,9 @@ import CustomerLayout from '../../layouts/CustomerLayout';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorBanner from '../../components/ErrorBanner';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import ReportIssueModal from '../../components/ReportIssueModal';
+import OpenStreetMapPreview from '../../components/OpenStreetMapPreview';
+import { Breadcrumbs, StatusBadge } from '../../components/ui';
 import foodService from '../../services/foodService';
 import reviewService from '../../services/reviewService';
 import aiService from '../../services/aiService';
@@ -20,6 +23,8 @@ import {
   formatCurrency,
   formatDateTime,
   formatDiscountPercent,
+  formatTimeAgo,
+  getListingTemporalState,
 } from '../../utils/formatters';
 
 export const FoodDetailsPage = () => {
@@ -46,6 +51,7 @@ export const FoodDetailsPage = () => {
   const [translating, setTranslating] = useState(false);
   const [creatingGroup, setCreatingGroup] = useState(false);
   const [joiningWaitlist, setJoiningWaitlist] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
 
   const loadDetails = useCallback(async () => {
     setLoading(true);
@@ -189,15 +195,29 @@ export const FoodDetailsPage = () => {
   return (
     <CustomerLayout>
       <div className="max-w-7xl w-full mx-auto px-gutter-md lg:px-gutter-lg py-gutter-lg flex flex-col gap-gutter-xl">
-        <div className="flex items-center gap-gutter-sm">
-          <Link
-            to="/explore"
-            aria-label="Back to Explore Food"
-            className="w-10 h-10 rounded-full border border-outline-variant bg-surface flex items-center justify-center text-on-surface hover:bg-surface-container"
-          >
-            <span className="material-symbols-outlined">arrow_back</span>
-          </Link>
-          <span className="font-headline text-title-lg text-on-surface">Food Details</span>
+        <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <Breadcrumbs
+            items={[
+              { label: 'Home', to: '/' },
+              {
+                label: listing.listingType === 'donation' ? 'Free Donations' : 'Explore Food',
+                to: listing.listingType === 'donation' ? '/donations' : '/explore',
+              },
+              { label: listing.foodName },
+            ]}
+          />
+          {isAuthenticated && (
+            <button
+              type="button"
+              onClick={() => setReportOpen(true)}
+              className="inline-flex items-center gap-1 text-label-sm font-label text-error hover:underline"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                flag
+              </span>
+              <span>Report Suspicious Listing</span>
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
@@ -229,14 +249,15 @@ export const FoodDetailsPage = () => {
               <p className="text-body-sm text-on-surface-variant">
                 {restaurant.restaurantName} — {restaurant.address}
               </p>
-              <div className="min-h-28 p-gutter-sm rounded-md bg-surface-container border border-outline-variant flex flex-col items-center justify-center text-on-surface-variant gap-gutter-xs text-center">
-                <span className="material-symbols-outlined text-headline-md text-primary" aria-hidden="true">
-                  location_on
-                </span>
-                <span className="text-body-sm font-medium">{restaurant.address}</span>
+              <OpenStreetMapPreview
+                coords={listing.location?.coordinates || restaurant.location?.coordinates}
+                label={restaurant.restaurantName || 'Pickup Location'}
+                heightClass="h-44"
+              />
+              <div className="p-gutter-sm rounded-md bg-surface-container border border-outline-variant flex flex-wrap items-center justify-between text-on-surface-variant gap-gutter-xs">
                 {routeEta ? (
                   <span className="text-label-sm font-label text-primary">
-                    Live route: {routeEta.distanceKm} km (~{routeEta.durationMinutes} min drive)
+                    OSRM route: {routeEta.distanceKm} km (~{routeEta.durationMinutes} min drive)
                   </span>
                 ) : (
                   <button
@@ -302,18 +323,29 @@ export const FoodDetailsPage = () => {
               </div>
 
               <div className="flex items-baseline gap-gutter-md tabular-nums">
-                <span className="font-display text-headline-lg text-primary">
-                  {formatCurrency(listing.discountedPrice)}
-                </span>
-                {listing.originalPrice > 0 && (
-                  <span className="text-title-lg text-on-surface-variant line-through">
-                    {formatCurrency(listing.originalPrice)}
-                  </span>
-                )}
-                {savedAmount > 0 && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-discount-highlight text-on-discount-highlight font-label text-label-sm">
-                    Save {formatCurrency(savedAmount)} ({discountPct}%)
-                  </span>
+                {listing.listingType === 'donation' ? (
+                  <>
+                    <span className="font-display text-headline-lg text-primary">Free (₹0)</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-donation-highlight text-on-donation-highlight font-label text-label-sm">
+                      NGO Donation Channel
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="font-display text-headline-lg text-primary">
+                      {formatCurrency(listing.discountedPrice)}
+                    </span>
+                    {listing.originalPrice > 0 && (
+                      <span className="text-title-lg text-on-surface-variant line-through">
+                        {formatCurrency(listing.originalPrice)}
+                      </span>
+                    )}
+                    {savedAmount > 0 && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-discount-highlight text-on-discount-highlight font-label text-label-sm">
+                        Save {formatCurrency(savedAmount)} ({discountPct}%)
+                      </span>
+                    )}
+                  </>
                 )}
               </div>
 
@@ -322,29 +354,72 @@ export const FoodDetailsPage = () => {
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm pt-gutter-sm border-t border-outline-variant text-body-sm">
-                <div className="bg-surface-container-low p-gutter-sm rounded">
-                  <span className="text-on-surface-variant block">Preparation Date &amp; Time</span>
+                <div className="bg-surface-container-low p-gutter-sm rounded border border-outline-variant">
+                  <span className="text-on-surface-variant block">
+                    Prepared At{' '}
+                    <span className="text-[11px]">
+                      {listing.isDemo ? '(Simulated Demo Data)' : '(Self-reported by kitchen)'}
+                    </span>
+                  </span>
                   <span className="font-semibold text-on-surface">
-                    {formatDateTime(listing.preparationDateTime)}
+                    {formatDateTime(listing.preparedAt || listing.preparationDateTime)}
                   </span>
                 </div>
-                <div className="bg-warning-container p-gutter-sm rounded">
-                  <span className="text-on-warning-container block">Pickup Deadline</span>
+                <div className="bg-surface-container-low p-gutter-sm rounded border border-outline-variant">
+                  <span className="text-on-surface-variant block">
+                    Listed At{' '}
+                    <span className="text-[11px]">
+                      ({formatTimeAgo(listing.listedAt || listing.createdAt) || 'Server-recorded UTC'})
+                    </span>
+                  </span>
+                  <span className="font-semibold text-on-surface">
+                    {formatDateTime(listing.listedAt || listing.createdAt)}
+                  </span>
+                </div>
+                <div className="bg-warning-container p-gutter-sm rounded border border-accent/40">
+                  <span className="text-on-warning-container block">
+                    Pickup Deadline ({getListingTemporalState(listing).countdownText})
+                  </span>
                   <span className="font-semibold text-on-warning-container">
-                    {formatDateTime(listing.pickupDeadline)}
+                    {formatDateTime(listing.expiresAt || listing.pickupDeadline)}
                   </span>
                 </div>
-                <div className="bg-surface-container-low p-gutter-sm rounded">
-                  <span className="text-on-surface-variant block">Storage Information</span>
-                  <span className="font-semibold text-on-surface">
+                <div className="bg-surface-container-low p-gutter-sm rounded border border-outline-variant">
+                  <span className="text-on-surface-variant block">Available From &amp; Best Before</span>
+                  <span className="font-semibold text-on-surface block">
+                    From {formatDateTime(listing.availableFrom || listing.pickupStartTime)}
+                  </span>
+                  <span className="text-label-sm text-on-surface-variant block">
+                    Best before {formatDateTime(listing.bestBefore || listing.pickupDeadline)} •{' '}
                     {listing.storageInstructions || 'Keep refrigerated or consume immediately.'}
                   </span>
                 </div>
-                <div className="bg-surface-container-low p-gutter-sm rounded">
-                  <span className="text-on-surface-variant block">Allergens</span>
-                  <span className="font-semibold text-on-surface">
-                    {listing.allergens?.length ? listing.allergens.join(', ') : 'None declared'}
-                  </span>
+                <div className="bg-surface-container-low p-gutter-sm rounded border border-outline-variant sm:col-span-2 flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-on-surface-variant block">Declared Allergens</span>
+                    <span className="font-semibold text-on-surface">
+                      {listing.allergens?.length ? listing.allergens.join(', ') : 'None declared'}
+                    </span>
+                  </div>
+                  {restaurant.verificationStatus === 'verified' && restaurant.foodSafetyLicenseNumber ? (
+                    <StatusBadge
+                      status="verified"
+                      label={`FSSAI Verified Kitchen (${restaurant.foodSafetyLicenseNumber})`}
+                      icon="verified"
+                    />
+                  ) : restaurant.verificationStatus === 'demo_verified' ? (
+                    <StatusBadge
+                      status="demo_verified"
+                      label="Demo Verified (Prototype)"
+                      icon="check_circle"
+                    />
+                  ) : (
+                    <StatusBadge
+                      status="pending"
+                      label="Verification Pending"
+                      icon="schedule"
+                    />
+                  )}
                 </div>
               </div>
 
@@ -424,14 +499,44 @@ export const FoodDetailsPage = () => {
                     </button>
                   )}
                 </div>
+              ) : listing.listingType === 'donation' ? (
+                <div className="p-gutter-md rounded-lg bg-donation-highlight/40 border border-primary/20 text-body-sm text-on-surface flex flex-col gap-gutter-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium">
+                      Free food donation reserved for verified NGOs, orphanages, and shelters (
+                      {listing.intendedRecipientType || 'All Verified NGOs & Shelters'}).
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-gutter-sm">
+                    {user?.role === 'ngo' ? (
+                      <Link
+                        to={`/ngo/donations/${listing._id}`}
+                        className="px-gutter-lg py-2.5 rounded bg-primary text-on-primary font-label text-label-md hover:bg-on-primary-container transition-colors"
+                      >
+                        Request Free Donation
+                      </Link>
+                    ) : (
+                      <>
+                        <Link
+                          to="/login"
+                          className="px-gutter-md py-2 rounded bg-primary text-on-primary font-label text-label-md hover:bg-on-primary-container transition-colors"
+                        >
+                          Sign in as Verified NGO
+                        </Link>
+                        <Link
+                          to="/donations"
+                          className="px-gutter-md py-2 rounded border border-outline-variant bg-surface font-label text-label-md text-on-surface hover:bg-surface-container"
+                        >
+                          Browse All Donations
+                        </Link>
+                      </>
+                    )}
+                  </div>
+                </div>
               ) : (
                 <div className="p-gutter-sm rounded bg-surface-container text-body-sm font-medium text-on-surface-variant flex flex-wrap items-center justify-between gap-2">
-                  <span>
-                    {listing.listingType === 'donation'
-                      ? 'This listing is reserved for verified NGO donations.'
-                      : 'Currently fully reserved or unavailable for immediate ordering.'}
-                  </span>
-                  {listing.listingType === 'discounted' && (!isAuthenticated || user?.role === 'customer') && (
+                  <span>Currently fully reserved or unavailable for immediate ordering.</span>
+                  {(!isAuthenticated || user?.role === 'customer') && (
                     <button
                       type="button"
                       disabled={joiningWaitlist}
@@ -496,6 +601,12 @@ export const FoodDetailsPage = () => {
             navigate(isAuthenticated ? '/checkout' : '/login');
           }
         }}
+      />
+      <ReportIssueModal
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+        relatedListingId={listing._id}
+        title={`Report Listing: ${listing.foodName}`}
       />
     </CustomerLayout>
   );

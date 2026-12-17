@@ -19,16 +19,14 @@ SurplusGuard connects restaurants, bakeries, hotels, and canteens with discounte
 ### Backend (`surplusguard-backend/.env`)
 Copy `surplusguard-backend/.env.example` to `surplusguard-backend/.env` and configure:
 - **Core**: `PORT=5000`, `MONGO_URI=mongodb://127.0.0.1:27017/surplusguard`, `JWT_SECRET`, `CLIENT_URL=http://localhost:5173`
-- **LLM & Embeddings**:
-  - `LLM_PROVIDER=gemini` (or `openai`)
-  - `GEMINI_API_KEY` (and optional `GEMINI_MODEL`, `GEMINI_VISION_MODEL`, `EMBEDDING_MODEL=text-embedding-004`)
-  - Or `OPENAI_API_KEY` (and optional `OPENAI_MODEL`, `OPENAI_VISION_MODEL`)
-- **Vector Store**:
-  - Default: `VECTOR_SEARCH_MODE=cosine_vectors` (dense cosine similarity over stored `DocumentChunk.embedding` vectors in MongoDB)
-  - Optional: `QDRANT_URL` + `QDRANT_API_KEY` (Qdrant vector DB) or `VECTOR_SEARCH_MODE=atlas` (MongoDB Atlas `$vectorSearch`)
-- **Optional Services**: `SPEECH_TO_TEXT_API_KEY`, `MAPS_API_KEY`, `CLOUDINARY_*`, `RAZORPAY_*`, `EMAIL_*`
+- **Google Gemini AI & Embeddings (Exclusive Provider)**:
+  - `GEMINI_API_KEY` (`GEMINI_MODEL=gemini-3.1-flash-lite`, `GEMINI_VISION_MODEL=gemini-3.1-flash-lite`, `EMBEDDING_MODEL=gemini-embedding-001`)
+- **MongoDB Vector Store**:
+  - Default: `VECTOR_SEARCH_MODE=cosine_vectors` (MongoDB `DocumentChunk.embedding` dense cosine similarity)
+  - Optional: `VECTOR_SEARCH_MODE=atlas` (`ATLAS_VECTOR_INDEX=surplusguard_vector_index`)
+- **Image Storage**: `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` (browser Geolocation + OpenStreetMap for maps, Web Speech API for voice input, MongoDB notifications — zero SMTP or paid map/STT keys required)
 
-> If `GEMINI_API_KEY` and `OPENAI_API_KEY` are blank, the core marketplace runs normally and AI generation/ingestion endpoints clearly report HTTP `503` requesting an API key rather than faking AI output.
+> If `GEMINI_API_KEY` is blank, the core marketplace runs normally and AI generation/ingestion endpoints clearly report HTTP `503` requesting an API key rather than faking AI output.
 
 ### Frontend (`frontend/.env`)
 ```env
@@ -45,7 +43,7 @@ cd surplusguard-backend
 npm install
 npm run seed:demo             # Idempotently seeds realistic Vijayawada demo dataset (16 restaurants, 68 listings, orders, donations, reviews)
 npm run seed:demo:clean       # Safely removes ONLY demo records (isDemo: true), preserving real users
-npm run seed:kb               # Optional (requires GEMINI_API_KEY or OPENAI_API_KEY): seeds FSSAI & platform RAG docs
+npm run seed:kb               # Optional (requires GEMINI_API_KEY): seeds FSSAI & platform RAG docs
 npm run dev                   # Starts backend on http://localhost:5000
 ```
 
@@ -76,7 +74,7 @@ npm run dev                   # Starts React + Vite frontend on http://localhost
   - `POST /api/ai/translate` — Cached English/Telugu/Hindi translation preserving prices & dates
   - `GET /api/ai/recommendations`, `GET/PUT /api/ai/preferences` — Personalized food ranking & preferences
 - **Admin RAG Knowledge Base (`/api/admin/knowledge-base`)**:
-  - `GET /`, `POST /upload` (PDF/TXT/MD ingestion & chunk embedding), `DELETE /:id`
+  - `GET /`, `POST /upload` (PDF/TXT/MD ingestion & chunk embedding), `POST /seed-defaults`, `POST /evaluate`, `GET /evaluations/latest`, `DELETE /:id`
 - **Marketplace Enhancements**:
   - **Surprise Food Boxes**: `isMysteryBox` & `estimatedContents` on `/api/food`
   - **Community Group Orders**: `/api/group-orders` (`POST /`, `GET /my-groups`, `GET /restaurant`, `GET /code/:groupCode`, `POST /:groupCode/join`, `PATCH /:id/leave`, `PATCH /:id/status`)

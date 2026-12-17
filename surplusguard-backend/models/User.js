@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import imageMetadataSchema from './imageMetadataSchema.js';
 
 const geoPointSchema = new mongoose.Schema(
   {
@@ -40,6 +41,7 @@ const ngoDetailsSchema = new mongoose.Schema(
     },
     registrationNumber: { type: String, trim: true },
     contactPerson: { type: String, trim: true },
+    description: { type: String, trim: true, default: '' },
     documents: { type: [String], default: [] },
   },
   { _id: false }
@@ -92,6 +94,10 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    profileImageMetadata: {
+      type: imageMetadataSchema,
+      default: undefined,
+    },
     accountStatus: {
       type: String,
       enum: ['active', 'suspended', 'deactivated'],
@@ -105,15 +111,28 @@ const userSchema = new mongoose.Schema(
     },
     verificationStatus: {
       type: String,
-      enum: ['pending', 'verified', 'rejected'],
+      enum: ['pending', 'under_review', 'verified', 'demo_verified', 'rejected', 'suspended'],
       default: function () {
         return this.role === 'customer' || this.role === 'admin' ? 'verified' : 'pending';
       },
       index: true,
     },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
     verificationNotes: {
       type: String,
       trim: true,
+    },
+    approvedAt: {
+      type: Date,
+    },
+    rejectedAt: {
+      type: Date,
+    },
+    lastLoginAt: {
+      type: Date,
     },
     ngoDetails: {
       type: ngoDetailsSchema,

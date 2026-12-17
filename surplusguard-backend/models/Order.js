@@ -77,15 +77,41 @@ const orderSchema = new mongoose.Schema(
     pickupCode: {
       type: String,
       required: true,
+      select: false,
+    },
+    paymentMethod: {
+      type: String,
+      enum: ['pay_at_pickup', 'cash_on_pickup', 'upi_on_pickup'],
+      default: 'pay_at_pickup',
     },
     paymentStatus: {
       type: String,
-      enum: ['pending', 'paid', 'failed', 'refunded'],
+      enum: ['pending', 'paid', 'cancelled', 'refunded'],
       default: 'pending',
+    },
+    paymentConfirmedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    paymentConfirmedAt: {
+      type: Date,
+    },
+    paymentAuditHistory: {
+      type: [
+        {
+          status: { type: String, enum: ['pending', 'paid', 'cancelled', 'refunded'], required: true },
+          method: { type: String, default: 'pay_at_pickup' },
+          note: { type: String, default: '' },
+          actorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+          actorRole: { type: String, default: 'system' },
+          timestamp: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
     },
     orderStatus: {
       type: String,
-      enum: ['pending', 'confirmed', 'ready_for_pickup', 'completed', 'cancelled', 'rejected'],
+      enum: ['pending', 'confirmed', 'ready_for_pickup', 'completed', 'cancelled', 'rejected', 'expired'],
       default: 'pending',
       index: true,
     },
@@ -97,7 +123,32 @@ const orderSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    orderedAt: {
+      type: Date,
+      default: Date.now,
+      immutable: true,
+    },
+    requestedAt: {
+      type: Date,
+      default: Date.now,
+      immutable: true,
+    },
+    approvedAt: {
+      type: Date,
+    },
+    rejectedAt: {
+      type: Date,
+    },
+    scheduledAt: {
+      type: Date,
+    },
+    pickedUpAt: {
+      type: Date,
+    },
     completedAt: {
+      type: Date,
+    },
+    cancelledAt: {
       type: Date,
     },
     isDemo: {
@@ -108,6 +159,13 @@ const orderSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
+    toJSON: {
+      transform(_doc, ret) {
+        delete ret.pickupCode;
+        delete ret.__v;
+        return ret;
+      },
+    },
   }
 );
 

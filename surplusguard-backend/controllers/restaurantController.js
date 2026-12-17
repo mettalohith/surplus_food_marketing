@@ -2,20 +2,28 @@ import Restaurant from '../models/Restaurant.js';
 import FoodListing from '../models/FoodListing.js';
 import Order from '../models/Order.js';
 import DonationRequest from '../models/DonationRequest.js';
-import { uploadImage } from '../config/cloudinary.js';
-import { AppError, asyncHandler, sendSuccess } from '../utils/apiResponse.js';
+import { deleteImage, parseUploadedImagePayload, uploadImage } from '../config/cloudinary.js';
+import { AppError, asyncHandler, escapeRegex, sendSuccess } from '../utils/apiResponse.js';
 import { parseLocation } from './authController.js';
 import { processListingExpirations } from '../utils/notificationHelper.js';
+import {
+  getAllowedRestaurantStatuses,
+  isDemoModeEnabled,
+  isRestaurantAllowedInActiveMode,
+} from '../utils/demoMode.js';
 
 export const getRestaurants = asyncHandler(async (req, res) => {
   const { search, restaurantType, page = 1, limit = 10 } = req.query;
 
-  const query = { verificationStatus: 'verified' };
+  const query = { verificationStatus: { $in: getAllowedRestaurantStatuses() } };
   if (restaurantType) {
     query.restaurantType = restaurantType;
   }
   if (search) {
-    query.restaurantName = { $regex: search, $options: 'i' };
+    const safePattern = escapeRegex(String(search).trim());
+    if (safePattern) {
+      query.restaurantName = { $regex: safePattern, $options: 'i' };
+    }
   }
 
   const pageNum = Math.max(1, Number(page) || 1);
@@ -48,7 +56,7 @@ export const getRestaurantById = asyncHandler(async (req, res) => {
     throw new AppError('Restaurant not found', 404);
   }
 
-  if (restaurant.verificationStatus !== 'verified') {
+  if (!isRestaurantAllowedInActiveMode(restaurant.verificationStatus)) {
     throw new AppError('Restaurant is not verified', 404);
   }
 
@@ -74,31 +82,53 @@ export const getRestaurantDashboard = asyncHandler(async (req, res) => {
   }
 
   const [
+    totalListings,
     activeListings,
+    pendingOrders,
     totalDiscountedOrders,
     completedOrders,
+    pendingDonations,
     donationsCompleted,
+    listingPerformance,
   ] = await Promise.all([
+    FoodListing.countDocuments({ restaurantId: restaurant._id, status: { $ne: 'removed' } }),
     FoodListing.countDocuments({
       restaurantId: restaurant._id,
       status: { $in: ['available', 'partially_reserved'] },
       quantityAvailable: { $gt: 0 },
       pickupDeadline: { $gt: new Date() },
     }),
+    Order.countDocuments({
+      restaurantId: restaurant._id,
+      orderStatus: { $in: ['pending', 'confirmed', 'ready_for_pickup'] },
+    }),
     Order.countDocuments({ restaurantId: restaurant._id }),
     Order.find({ restaurantId: restaurant._id, orderStatus: 'completed' }).select('totalAmount'),
+    DonationRequest.countDocuments({
+      restaurantId: restaurant._id,
+      status: { $in: ['pending', 'accepted', 'ready_for_pickup'] },
+    }),
     DonationRequest.countDocuments({ restaurantId: restaurant._id, status: 'completed' }),
+    FoodListing.find({ restaurantId: restaurant._id })
+      .sort({ quantityCompleted: -1, createdAt: -1 })
+      .limit(5)
+      .select('foodName listingType quantityAvailable quantityReserved quantityCompleted status'),
   ]);
 
   const revenueRecovered = completedOrders.reduce((sum, ord) => sum + (ord.totalAmount || 0), 0);
 
   return sendSuccess(res, 200, 'Restaurant dashboard statistics retrieved', {
+    totalListings,
     activeListings,
+    pendingOrders,
     totalDiscountedOrders,
     completedSales: completedOrders.length,
+    pendingDonations,
     donationsCompleted,
+    listingPerformance,
     revenueRecovered: Number(revenueRecovered.toFixed(2)),
     verificationStatus: restaurant.verificationStatus,
+    demoMode: isDemoModeEnabled(),
   });
 });
 
@@ -129,9 +159,24 @@ export const updateRestaurantProfile = asyncHandler(async (req, res) => {
   if (openingHours !== undefined) restaurant.openingHours = openingHours;
 
   if (req.file) {
+    const previousPublicId = restaurant.profileImageMetadata?.publicId;
     const uploaded = await uploadImage(req.file, 'restaurants');
     if (uploaded) {
       restaurant.profileImage = uploaded.url;
+      restaurant.profileImageMetadata = uploaded;
+      if (previousPublicId) {
+        await deleteImage(previousPublicId);
+      }
+    }
+  } else if (req.body.profileImage && req.body.profileImage !== restaurant.profileImage) {
+    const previousPublicId = restaurant.profileImageMetadata?.publicId;
+    const parsedMeta = parseUploadedImagePayload(req.body.profileImage, req.body.profileImageMetadata);
+    if (parsedMeta) {
+      restaurant.profileImage = parsedMeta.url;
+      restaurant.profileImageMetadata = parsedMeta;
+      if (previousPublicId && previousPublicId !== parsedMeta.publicId) {
+        await deleteImage(previousPublicId);
+      }
     }
   }
 

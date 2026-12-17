@@ -1,8 +1,13 @@
 import FoodListing from '../models/FoodListing.js';
 import Restaurant from '../models/Restaurant.js';
-import { uploadImage } from '../config/cloudinary.js';
-import { AppError, asyncHandler, sendSuccess } from '../utils/apiResponse.js';
+import Order from '../models/Order.js';
+import DonationRequest from '../models/DonationRequest.js';
+import User from '../models/User.js';
+import { deleteImage, parseUploadedImagePayload, uploadImage } from '../config/cloudinary.js';
+import { AppError, asyncHandler, escapeRegex, sendSuccess } from '../utils/apiResponse.js';
 import { processListingExpirations } from '../utils/notificationHelper.js';
+import { getAllowedNgoStatuses, getAllowedRestaurantStatuses, isRestaurantAllowedInActiveMode } from '../utils/demoMode.js';
+import { recordActivity } from '../services/activityService.js';
 
 const parseArrayField = (val) => {
   if (!val) return [];
@@ -41,7 +46,7 @@ const parseDeclaration = (val) => {
  */
 const buildPublicDiscoveryFilter = async (queryParams) => {
   const verifiedRestaurantIds = await Restaurant.find({
-    verificationStatus: 'verified',
+    verificationStatus: { $in: getAllowedRestaurantStatuses() },
   }).distinct('_id');
 
   const now = new Date();
@@ -68,10 +73,13 @@ const buildPublicDiscoveryFilter = async (queryParams) => {
 
   const searchTerm = search || q;
   if (searchTerm) {
-    filter.$or = [
-      { foodName: { $regex: searchTerm, $options: 'i' } },
-      { description: { $regex: searchTerm, $options: 'i' } },
-    ];
+    const safePattern = escapeRegex(String(searchTerm).trim());
+    if (safePattern) {
+      filter.$or = [
+        { foodName: { $regex: safePattern, $options: 'i' } },
+        { description: { $regex: safePattern, $options: 'i' } },
+      ];
+    }
   }
 
   if (category) {
@@ -177,8 +185,12 @@ export const createFoodListing = asyncHandler(async (req, res) => {
     quantityAvailable,
     quantityUnit,
     preparationDateTime,
+    preparedAt,
     pickupStartTime,
+    availableFrom,
     pickupDeadline,
+    expiresAt,
+    bestBefore,
     storageInstructions,
     ingredients,
     allergens,
@@ -189,11 +201,16 @@ export const createFoodListing = asyncHandler(async (req, res) => {
     estimatedContents,
   } = req.body;
 
-  const prepDate = new Date(preparationDateTime);
-  const startDate = new Date(pickupStartTime);
-  const deadlineDate = new Date(pickupDeadline);
+  const prepDate = new Date(preparedAt || preparationDateTime);
+  const startDate = new Date(availableFrom || pickupStartTime);
+  const deadlineDate = new Date(expiresAt || pickupDeadline);
+  const bestBeforeDate = bestBefore ? new Date(bestBefore) : deadlineDate;
+  const serverNow = new Date();
 
-  if (deadlineDate.getTime() <= Date.now()) {
+  if (prepDate.getTime() > serverNow.getTime() + 60000) {
+    throw new AppError('Preparation time cannot be in the future.', 400);
+  }
+  if (deadlineDate.getTime() <= serverNow.getTime()) {
     throw new AppError('pickupDeadline must be in the future when publishing.', 400);
   }
   if (startDate.getTime() >= deadlineDate.getTime()) {
@@ -208,11 +225,19 @@ export const createFoodListing = asyncHandler(async (req, res) => {
     );
   }
 
-  let foodImageUrl = req.body.foodImage || '';
+  let foodImageUrl = '';
+  let foodImageMetadata;
   if (req.file) {
-    const uploaded = await uploadImage(req.file, 'food');
+    const uploaded = await uploadImage(req.file, 'surplusguard/food');
     if (uploaded) {
       foodImageUrl = uploaded.url;
+      foodImageMetadata = uploaded;
+    }
+  } else if (req.body.foodImage) {
+    const parsedMeta = parseUploadedImagePayload(req.body.foodImage, req.body.foodImageMetadata);
+    if (parsedMeta) {
+      foodImageUrl = parsedMeta.url;
+      foodImageMetadata = parsedMeta;
     }
   }
 
@@ -224,6 +249,7 @@ export const createFoodListing = asyncHandler(async (req, res) => {
     foodName,
     description,
     foodImage: foodImageUrl,
+    ...(foodImageMetadata ? { foodImageMetadata } : {}),
     category,
     listingType,
     originalPrice: finalOriginalPrice,
@@ -231,8 +257,15 @@ export const createFoodListing = asyncHandler(async (req, res) => {
     quantityAvailable: Number(quantityAvailable),
     quantityUnit: quantityUnit || 'portions',
     preparationDateTime: prepDate,
+    preparedAt: prepDate,
+    listedAt: serverNow,
+    publishedAt: serverNow,
     pickupStartTime: startDate,
+    availableFrom: startDate,
     pickupDeadline: deadlineDate,
+    expiresAt: deadlineDate,
+    bestBefore: bestBeforeDate,
+    lastUpdatedAt: serverNow,
     storageInstructions,
     ingredients: parseArrayField(ingredients),
     allergens: parseArrayField(allergens),
@@ -243,6 +276,25 @@ export const createFoodListing = asyncHandler(async (req, res) => {
     estimatedContents: parseArrayField(estimatedContents),
     location: req.restaurant.location,
     status: 'available',
+    auditHistory: [
+      {
+        action: 'created',
+        actorId: req.user._id,
+        actorRole: req.user.role,
+        summary: `Listing published (${listingType}, ${Number(quantityAvailable)} ${quantityUnit || 'portions'})`,
+        timestamp: serverNow,
+      },
+    ],
+  });
+
+  await recordActivity({
+    entityType: 'food',
+    entityId: listing._id,
+    actorId: req.user._id,
+    actorRole: req.user.role,
+    action: 'food.published',
+    description: `Published ${listing.listingType} listing "${listing.foodName}" (${listing.quantityAvailable} ${listing.quantityUnit})`,
+    newStatus: listing.status,
   });
 
   return sendSuccess(res, 201, 'Food listing created successfully', { listing });
@@ -302,7 +354,7 @@ export const getFoodListingById = asyncHandler(async (req, res) => {
 
   if (!isOwner && !isAdmin) {
     if (
-      listing.restaurantId?.verificationStatus !== 'verified' ||
+      !isRestaurantAllowedInActiveMode(listing.restaurantId?.verificationStatus) ||
       listing.status === 'removed' ||
       listing.status === 'expired' ||
       listing.pickupDeadline <= new Date()
@@ -326,10 +378,29 @@ export const updateFoodListing = asyncHandler(async (req, res) => {
     throw new AppError('You are not authorized to modify this listing.', 403);
   }
 
-  if (listing.status === 'expired' || listing.status === 'removed' || listing.status === 'completed') {
-    throw new AppError(`Cannot update a listing that is already ${listing.status}.`, 400);
+  if (
+    listing.status === 'expired' ||
+    listing.status === 'removed' ||
+    listing.status === 'completed' ||
+    listing.status === 'suspended'
+  ) {
+    throw new AppError(`Cannot update a listing that is currently ${listing.status}.`, 400);
   }
 
+  if (req.body.preparationDateTime !== undefined) {
+    const incomingPrep = new Date(req.body.preparationDateTime);
+    if (
+      Number.isNaN(incomingPrep.getTime()) ||
+      Math.abs(incomingPrep.getTime() - listing.preparationDateTime.getTime()) > 1000
+    ) {
+      throw new AppError(
+        'Preparation date/time is self-declared at publishing and cannot be modified afterward.',
+        400
+      );
+    }
+  }
+
+  const changedFields = {};
   const {
     foodName,
     description,
@@ -344,13 +415,34 @@ export const updateFoodListing = asyncHandler(async (req, res) => {
     pickupDeadline,
   } = req.body;
 
-  if (foodName !== undefined) listing.foodName = foodName;
-  if (description !== undefined) listing.description = description;
-  if (category !== undefined) listing.category = category;
-  if (quantityUnit !== undefined) listing.quantityUnit = quantityUnit;
-  if (storageInstructions !== undefined) listing.storageInstructions = storageInstructions;
-  if (ingredients !== undefined) listing.ingredients = parseArrayField(ingredients);
-  if (allergens !== undefined) listing.allergens = parseArrayField(allergens);
+  if (foodName !== undefined && foodName !== listing.foodName) {
+    changedFields.foodName = { from: listing.foodName, to: foodName };
+    listing.foodName = foodName;
+  }
+  if (description !== undefined && description !== listing.description) {
+    changedFields.description = 'updated';
+    listing.description = description;
+  }
+  if (category !== undefined && category !== listing.category) {
+    changedFields.category = { from: listing.category, to: category };
+    listing.category = category;
+  }
+  if (quantityUnit !== undefined && quantityUnit !== listing.quantityUnit) {
+    changedFields.quantityUnit = { from: listing.quantityUnit, to: quantityUnit };
+    listing.quantityUnit = quantityUnit;
+  }
+  if (storageInstructions !== undefined && storageInstructions !== listing.storageInstructions) {
+    changedFields.storageInstructions = 'updated';
+    listing.storageInstructions = storageInstructions;
+  }
+  if (ingredients !== undefined) {
+    listing.ingredients = parseArrayField(ingredients);
+    changedFields.ingredients = 'updated';
+  }
+  if (allergens !== undefined) {
+    listing.allergens = parseArrayField(allergens);
+    changedFields.allergens = 'updated';
+  }
 
   // Never allow extending pickupDeadline past original safe-use window or into the past
   if (pickupDeadline !== undefined) {
@@ -361,12 +453,24 @@ export const updateFoodListing = asyncHandler(async (req, res) => {
     if (newDeadline.getTime() > listing.pickupDeadline.getTime()) {
       throw new AppError('Pickup deadline cannot be extended automatically.', 400);
     }
-    listing.pickupDeadline = newDeadline;
+    if (Math.abs(newDeadline.getTime() - listing.pickupDeadline.getTime()) > 1000) {
+      changedFields.pickupDeadline = { from: listing.pickupDeadline, to: newDeadline };
+      listing.pickupDeadline = newDeadline;
+    }
   }
 
   if (listing.listingType === 'discounted') {
-    if (originalPrice !== undefined) listing.originalPrice = Number(originalPrice);
-    if (discountedPrice !== undefined) listing.discountedPrice = Number(discountedPrice);
+    if (originalPrice !== undefined && Number(originalPrice) !== listing.originalPrice) {
+      changedFields.originalPrice = { from: listing.originalPrice, to: Number(originalPrice) };
+      listing.originalPrice = Number(originalPrice);
+    }
+    if (discountedPrice !== undefined && Number(discountedPrice) !== listing.discountedPrice) {
+      changedFields.discountedPrice = { from: listing.discountedPrice, to: Number(discountedPrice) };
+      listing.discountedPrice = Number(discountedPrice);
+    }
+    if (!(listing.originalPrice > 0)) {
+      throw new AppError('originalPrice must be greater than 0 for discounted listings.', 400);
+    }
     if (listing.discountedPrice >= listing.originalPrice) {
       throw new AppError('discountedPrice must be less than originalPrice.', 400);
     }
@@ -375,25 +479,67 @@ export const updateFoodListing = asyncHandler(async (req, res) => {
     listing.discountedPrice = 0;
   }
 
-  if (quantityAvailable !== undefined) {
+  if (quantityAvailable !== undefined && Number(quantityAvailable) !== listing.quantityAvailable) {
+    changedFields.quantityAvailable = { from: listing.quantityAvailable, to: Number(quantityAvailable) };
     listing.quantityAvailable = Number(quantityAvailable);
   }
 
   if (req.body.status === 'paused') {
     listing.status = 'paused';
+    changedFields.status = 'paused';
   } else if (req.body.status === 'available' && listing.status === 'paused') {
     listing.status = 'available';
+    changedFields.status = 'available';
   }
 
   if (req.file) {
-    const uploaded = await uploadImage(req.file, 'food');
+    const previousPublicId = listing.foodImageMetadata?.publicId;
+    const uploaded = await uploadImage(req.file, 'surplusguard/food');
     if (uploaded) {
       listing.foodImage = uploaded.url;
+      listing.foodImageMetadata = uploaded;
+      changedFields.foodImage = 'updated';
+      if (previousPublicId) {
+        await deleteImage(previousPublicId);
+      }
+    }
+  } else if (req.body.foodImage && req.body.foodImage !== listing.foodImage) {
+    const previousPublicId = listing.foodImageMetadata?.publicId;
+    const parsedMeta = parseUploadedImagePayload(req.body.foodImage, req.body.foodImageMetadata);
+    if (parsedMeta) {
+      listing.foodImage = parsedMeta.url;
+      listing.foodImageMetadata = parsedMeta;
+      changedFields.foodImage = 'updated';
+      if (previousPublicId && previousPublicId !== parsedMeta.publicId) {
+        await deleteImage(previousPublicId);
+      }
     }
   }
 
   listing.syncStatus();
+  listing.auditHistory = listing.auditHistory || [];
+  listing.auditHistory.push({
+    action: 'updated',
+    actorId: req.user._id,
+    actorRole: req.user.role,
+    summary: Object.keys(changedFields).length
+      ? `Updated fields: ${Object.keys(changedFields).join(', ')}`
+      : 'Listing saved',
+    changes: changedFields,
+    timestamp: new Date(),
+  });
+  listing.lastUpdatedAt = new Date();
   await listing.save();
+
+  await recordActivity({
+    entityType: 'food',
+    entityId: listing._id,
+    actorId: req.user._id,
+    actorRole: req.user.role,
+    action: 'food.updated',
+    description: `Updated listing "${listing.foodName}"`,
+    newStatus: listing.status,
+  });
 
   return sendSuccess(res, 200, 'Food listing updated successfully', { listing });
 });
@@ -413,10 +559,34 @@ export const deleteFoodListing = asyncHandler(async (req, res) => {
     throw new AppError('You are not authorized to delete this listing.', 403);
   }
 
+  const prevListingStatus = listing.status;
   listing.status = 'removed';
   listing.quantityAvailable = 0;
   listing.removedReason = req.body?.reason || 'Removed by restaurant';
+  listing.lastUpdatedAt = new Date();
+  if (listing.foodImageMetadata?.publicId) {
+    await deleteImage(listing.foodImageMetadata.publicId);
+  }
+  listing.auditHistory = listing.auditHistory || [];
+  listing.auditHistory.push({
+    action: 'closed',
+    actorId: req.user._id,
+    actorRole: req.user.role,
+    summary: listing.removedReason,
+    timestamp: new Date(),
+  });
   await listing.save();
+
+  await recordActivity({
+    entityType: 'food',
+    entityId: listing._id,
+    actorId: req.user._id,
+    actorRole: req.user.role,
+    action: 'food.removed',
+    description: `Removed listing "${listing.foodName}": ${listing.removedReason}`,
+    previousStatus: prevListingStatus,
+    newStatus: 'removed',
+  });
 
   return sendSuccess(res, 200, 'Food listing removed successfully', { listing });
 });
@@ -431,10 +601,11 @@ export const togglePauseFoodListing = asyncHandler(async (req, res) => {
   if (!listing.restaurantId.equals(req.restaurant._id)) {
     throw new AppError('You are not authorized to modify this listing.', 403);
   }
-  if (['expired', 'removed', 'completed'].includes(listing.status)) {
+  if (['expired', 'removed', 'completed', 'suspended'].includes(listing.status)) {
     throw new AppError(`Cannot pause or resume a listing that is ${listing.status}.`, 400);
   }
 
+  const prevStatus = listing.status;
   if (listing.status === 'paused') {
     listing.status = 'available';
     listing.syncStatus();
@@ -442,11 +613,127 @@ export const togglePauseFoodListing = asyncHandler(async (req, res) => {
     listing.status = 'paused';
   }
 
+  listing.auditHistory = listing.auditHistory || [];
+  listing.auditHistory.push({
+    action: prevStatus === 'paused' ? 'resumed' : 'paused',
+    actorId: req.user._id,
+    actorRole: req.user.role,
+    summary: prevStatus === 'paused' ? 'Listing resumed' : 'Listing paused by restaurant',
+    timestamp: new Date(),
+  });
+
+  listing.lastUpdatedAt = new Date();
   await listing.save();
+  await recordActivity({
+    entityType: 'food',
+    entityId: listing._id,
+    actorId: req.user._id,
+    actorRole: req.user.role,
+    action: listing.status === 'paused' ? 'food.paused' : 'food.resumed',
+    description: `${listing.status === 'paused' ? 'Paused' : 'Resumed'} listing "${listing.foodName}"`,
+    previousStatus: prevStatus,
+    newStatus: listing.status,
+  });
   return sendSuccess(
     res,
     200,
     listing.status === 'paused' ? 'Food listing paused' : 'Food listing resumed',
     { listing }
   );
+});
+
+/**
+ * Public real-time impact statistics aggregated strictly from completed MongoDB records.
+ */
+export const getPublicImpact = asyncHandler(async (_req, res) => {
+  await processListingExpirations();
+
+  const [orderSummary, donationSummary, verifiedRestaurants, verifiedNgos, activeListings, savingsAgg] =
+    await Promise.all([
+      Order.aggregate([
+        { $match: { orderStatus: 'completed' } },
+        {
+          $group: {
+            _id: null,
+            completedOrdersCount: { $sum: 1 },
+            totalItemsSold: {
+              $sum: {
+                $reduce: {
+                  input: '$items',
+                  initialValue: 0,
+                  in: { $add: ['$$value', '$$this.quantity'] },
+                },
+              },
+            },
+          },
+        },
+      ]),
+      DonationRequest.aggregate([
+        { $match: { status: 'completed' } },
+        {
+          $group: {
+            _id: null,
+            completedDonationsCount: { $sum: 1 },
+            totalDonatedUnits: { $sum: '$requestedQuantity' },
+            totalBeneficiariesServed: { $sum: '$numberOfBeneficiaries' },
+          },
+        },
+      ]),
+      Restaurant.countDocuments({ verificationStatus: { $in: getAllowedRestaurantStatuses() } }),
+      User.countDocuments({
+        role: 'ngo',
+        verificationStatus: { $in: getAllowedNgoStatuses() },
+        isVerified: true,
+      }),
+      FoodListing.countDocuments({
+        status: { $in: ['available', 'partially_reserved'] },
+        quantityAvailable: { $gt: 0 },
+        pickupDeadline: { $gt: new Date() },
+      }),
+      Order.aggregate([
+        { $match: { orderStatus: 'completed' } },
+        { $unwind: '$items' },
+        {
+          $group: {
+            _id: null,
+            customerSavings: {
+              $sum: {
+                $multiply: [
+                  {
+                    $max: [
+                      0,
+                      {
+                        $subtract: [
+                          { $ifNull: ['$items.originalUnitPrice', '$items.unitPrice'] },
+                          '$items.unitPrice',
+                        ],
+                      },
+                    ],
+                  },
+                  '$items.quantity',
+                ],
+              },
+            },
+          },
+        },
+      ]),
+    ]);
+
+  const ordersStats = orderSummary[0] || { completedOrdersCount: 0, totalItemsSold: 0 };
+  const donationsStats = donationSummary[0] || {
+    completedDonationsCount: 0,
+    totalDonatedUnits: 0,
+    totalBeneficiariesServed: 0,
+  };
+
+  return sendSuccess(res, 200, 'Public platform impact metrics retrieved from MongoDB', {
+    mealsRescuedCount: (ordersStats.totalItemsSold || 0) + (donationsStats.totalDonatedUnits || 0),
+    completedOrdersCount: ordersStats.completedOrdersCount || 0,
+    completedDonationsCount: donationsStats.completedDonationsCount || 0,
+    beneficiariesServed: donationsStats.totalBeneficiariesServed || 0,
+    customerSavings: Number((savingsAgg[0]?.customerSavings || 0).toFixed(2)),
+    verifiedRestaurants,
+    verifiedNgos,
+    activeListings,
+  });
 });

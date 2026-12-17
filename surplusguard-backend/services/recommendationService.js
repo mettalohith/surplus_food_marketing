@@ -4,6 +4,7 @@ import Order from '../models/Order.js';
 import UserFoodPreference from '../models/UserFoodPreference.js';
 import { processListingExpirations } from '../utils/notificationHelper.js';
 import { generateText, isLLMConfigured, parseJSONFromLLM } from './aiProviderService.js';
+import { getAllowedRestaurantStatuses } from '../utils/demoMode.js';
 
 const NON_VEG_KEYWORDS = [
   'chicken',
@@ -103,7 +104,7 @@ export const getPersonalizedRecommendations = async ({ user = null, query = {} }
       : user?.location?.coordinates || [80.648, 16.5062];
 
   const verifiedRestaurantIds = await Restaurant.find({
-    verificationStatus: 'verified',
+    verificationStatus: { $in: getAllowedRestaurantStatuses() },
   }).distinct('_id');
 
   const now = new Date();

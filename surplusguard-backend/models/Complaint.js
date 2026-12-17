@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import imageMetadataSchema from './imageMetadataSchema.js';
 
 const complaintSchema = new mongoose.Schema(
   {
@@ -16,12 +17,20 @@ const complaintSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'FoodListing',
     },
+    relatedDonationId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'DonationRequest',
+    },
     category: {
       type: String,
       enum: [
         'food_quality',
         'hygiene',
         'incorrect_quantity',
+        'incorrect_info',
+        'restaurant_behavior',
+        'ngo_behavior',
+        'missed_pickup',
         'pickup_issue',
         'no_show',
         'fraud',
@@ -37,6 +46,10 @@ const complaintSchema = new mongoose.Schema(
     },
     evidenceImages: {
       type: [String],
+      default: [],
+    },
+    evidenceImageMetadata: {
+      type: [imageMetadataSchema],
       default: [],
     },
     status: {
@@ -57,6 +70,13 @@ const complaintSchema = new mongoose.Schema(
     resolvedAt: {
       type: Date,
     },
+    investigationNotes: [
+      {
+        note: { type: String, required: true },
+        actorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        timestamp: { type: Date, default: Date.now },
+      },
+    ],
     isDemo: {
       type: Boolean,
       default: false,

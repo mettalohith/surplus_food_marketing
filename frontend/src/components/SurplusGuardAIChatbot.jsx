@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import aiService from '../services/aiService';
 import { extractErrorMessage } from '../services/api';
+import { startWebSpeechRecognition } from '../utils/webSpeech';
 
 const SUGGESTED_BY_ROLE = {
   customer: [
@@ -42,6 +43,8 @@ export const SurplusGuardAIChatbot = () => {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [micError, setMicError] = useState('');
 
   const endRef = useRef(null);
   const role = user?.role || 'guest';
@@ -63,6 +66,18 @@ export const SurplusGuardAIChatbot = () => {
       endRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [messages, open, minimized, loading]);
+
+  const handleMicInput = async () => {
+    setMicError('');
+    const langMap = { en: 'en-IN', te: 'te-IN', hi: 'hi-IN' };
+    await startWebSpeechRecognition({
+      lang: langMap[language] || 'en-IN',
+      onStart: () => setListening(true),
+      onResult: (transcript) => setInput((prev) => (prev ? `${prev} ${transcript}` : transcript)),
+      onError: (msg) => setMicError(msg),
+      onEnd: () => setListening(false),
+    });
+  };
 
   const sendMessage = async (textToSend) => {
     const trimmed = String(textToSend || '').trim();
@@ -97,14 +112,17 @@ export const SurplusGuardAIChatbot = () => {
         },
       ]);
     } catch (err) {
+      const msg = extractErrorMessage(
+        err,
+        'Unable to connect to the AI service. Please retry.'
+      );
       setMessages((prev) => [
         ...prev,
         {
           sender: 'assistant',
-          content: extractErrorMessage(
-            err,
-            'SurplusGuard AI could not process your request right now.'
-          ),
+          content: msg.toLowerCase().includes('api key not valid')
+            ? 'Gemini authentication failed. Please check the server configuration.'
+            : msg,
           citations: [],
           isError: true,
         },
@@ -244,6 +262,11 @@ export const SurplusGuardAIChatbot = () => {
               </div>
 
               {/* Input */}
+              {micError && (
+                <div className="px-gutter-sm py-1.5 bg-error-container/30 text-error text-label-sm">
+                  {micError}
+                </div>
+              )}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -251,6 +274,22 @@ export const SurplusGuardAIChatbot = () => {
                 }}
                 className="p-gutter-sm bg-surface border-t border-outline-variant flex items-center gap-gutter-xs"
               >
+                <button
+                  type="button"
+                  onClick={handleMicInput}
+                  disabled={loading}
+                  aria-label="Speak question via microphone"
+                  title="Browser Web Speech Voice Input"
+                  className={`w-9 h-9 rounded border flex items-center justify-center shrink-0 ${
+                    listening
+                      ? 'border-error bg-error-container text-on-error-container'
+                      : 'border-outline-variant text-on-surface-variant hover:border-primary hover:text-primary'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-title-md">
+                    {listening ? 'graphic_eq' : 'mic'}
+                  </span>
+                </button>
                 <input
                   type="text"
                   value={input}

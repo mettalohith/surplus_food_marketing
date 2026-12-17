@@ -23,7 +23,6 @@ const originalFetch = global.fetch;
  */
 const installMockGeminiFetch = () => {
   process.env.GEMINI_API_KEY = 'test_mock_gemini_key';
-  process.env.LLM_PROVIDER = 'gemini';
   process.env.RAG_MIN_SCORE = '0.25';
 
   global.fetch = jest.fn(async (url, options) => {
@@ -339,10 +338,14 @@ describe('Phase 1-3: RAG Knowledge Base, AI Chatbot, Vision, Voice & Translation
 
   it('analyzes food image as editable suggestions without auto-publishing, parses multilingual voice, and caches translations', async () => {
     // Vision analysis returns editable suggestions and does NOT create a FoodListing
+    const validJpegHeader = Buffer.concat([
+      Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]),
+      Buffer.from('fake-jpeg-bytes'),
+    ]);
     const visionRes = await request(app)
       .post('/api/ai/food-image-analysis')
       .set('Authorization', `Bearer ${restaurantToken}`)
-      .attach('foodImage', Buffer.from('fake-jpeg-bytes'), {
+      .attach('foodImage', validJpegHeader, {
         filename: 'biryani.jpg',
         contentType: 'image/jpeg',
       });

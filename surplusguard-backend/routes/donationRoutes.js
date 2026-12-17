@@ -7,9 +7,12 @@ import {
   acceptDonation,
   rejectDonation,
   markDonationReady,
+  markDonationHandedOver,
+  confirmDonationCollection,
   verifyDonationPickup,
   cancelDonation,
   updateDonationTracking,
+  getDonationPickupPass,
 } from '../controllers/donationController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { authorize, requireVerifiedAccount } from '../middleware/roleMiddleware.js';
@@ -34,6 +37,7 @@ router.post(
 );
 router.get('/my-requests', authorize('ngo'), getMyDonationRequests);
 router.get('/restaurant-requests', authorize('restaurant'), getRestaurantDonationRequests);
+router.get('/:id/pickup-pass', authorize('ngo'), getDonationPickupPass);
 router.get('/:id', getDonationById);
 
 router.patch('/:id/accept', authorize('restaurant'), acceptDonation);
@@ -45,6 +49,8 @@ router.patch(
   rejectDonation
 );
 router.patch('/:id/ready', authorize('restaurant'), markDonationReady);
+router.patch('/:id/handover', authorize('restaurant'), markDonationHandedOver);
+router.patch('/:id/confirm-collection', authorize('ngo'), confirmDonationCollection);
 router.patch(
   '/:id/verify-pickup',
   authorize('restaurant'),

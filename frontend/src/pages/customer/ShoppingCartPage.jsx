@@ -48,7 +48,7 @@ export const ShoppingCartPage = () => {
           <EmptyState
             icon="shopping_bag"
             title="Your cart is empty"
-            description="Browse surplus discounted meals from verified Vijayawada restaurants and add them to your cart."
+            description="Browse surplus discounted meals from verified partner restaurants and add them to your cart."
             actionLabel="Explore Surplus Food"
             actionTo="/explore"
           />

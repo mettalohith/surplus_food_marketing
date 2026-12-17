@@ -1,6 +1,7 @@
 import api from './api';
 
 export const foodService = {
+  getPublicImpact: () => api.get('/food/public-impact'),
   getAll: (params = {}) => api.get('/food', { params }),
   getNearby: (params = {}) => api.get('/food/nearby', { params }),
   getDiscounted: (params = {}) => api.get('/food/discounted', { params }),

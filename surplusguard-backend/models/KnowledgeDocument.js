@@ -30,6 +30,7 @@ const knowledgeDocumentSchema = new mongoose.Schema(
         'ngo_guide',
         'customer_guide',
         'policy_faq',
+        'demo_test',
       ],
       default: 'platform_guide',
       index: true,
@@ -44,6 +45,20 @@ const knowledgeDocumentSchema = new mongoose.Schema(
       required: true,
     },
     chunkCount: {
+      type: Number,
+      default: 0,
+    },
+    contentHash: {
+      type: String,
+      trim: true,
+      index: true,
+    },
+    embeddingModel: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    embeddingDimension: {
       type: Number,
       default: 0,
     },

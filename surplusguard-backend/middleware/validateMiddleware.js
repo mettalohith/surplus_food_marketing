@@ -26,6 +26,13 @@ export const sanitizeRequest = (req, _res, next) => {
   if (req.params && typeof req.params === 'object') {
     req.params = sanitizeObject(req.params);
   }
+  if (req.query && typeof req.query === 'object') {
+    const cleanQuery = sanitizeObject(req.query);
+    for (const key of Object.keys(req.query)) {
+      delete req.query[key];
+    }
+    Object.assign(req.query, cleanQuery);
+  }
   next();
 };
 

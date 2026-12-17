@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import imageMetadataSchema from './imageMetadataSchema.js';
 
 const restaurantSchema = new mongoose.Schema(
   {
@@ -79,13 +80,19 @@ const restaurantSchema = new mongoose.Schema(
     },
     verificationStatus: {
       type: String,
-      enum: ['pending', 'verified', 'rejected'],
+      enum: ['pending', 'verified', 'demo_verified', 'rejected'],
       default: 'pending',
       index: true,
     },
     verificationNotes: {
       type: String,
       trim: true,
+    },
+    approvedAt: {
+      type: Date,
+    },
+    rejectedAt: {
+      type: Date,
     },
     documents: {
       type: [String],
@@ -94,6 +101,10 @@ const restaurantSchema = new mongoose.Schema(
     profileImage: {
       type: String,
       default: '',
+    },
+    profileImageMetadata: {
+      type: imageMetadataSchema,
+      default: undefined,
     },
     rating: {
       type: Number,
@@ -106,6 +117,21 @@ const restaurantSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    violationCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    violationHistory: [
+      {
+        action: { type: String, required: true },
+        reason: { type: String, default: '' },
+        listingId: { type: mongoose.Schema.Types.ObjectId, ref: 'FoodListing' },
+        complaintId: { type: mongoose.Schema.Types.ObjectId, ref: 'Complaint' },
+        actorId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        timestamp: { type: Date, default: Date.now },
+      },
+    ],
     isDemo: {
       type: Boolean,
       default: false,

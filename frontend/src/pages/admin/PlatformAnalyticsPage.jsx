@@ -93,15 +93,92 @@ export const PlatformAnalyticsPage = () => {
             </article>
 
             <article className="bg-surface border border-outline-variant rounded-lg p-gutter-md shadow-sm">
-              <span className="text-body-sm text-on-surface-variant">Verified Partners</span>
+              <span className="text-body-sm text-on-surface-variant">Verified Partners &amp; Meals</span>
               <p className="font-headline text-headline-md text-on-surface mt-gutter-xs tabular-nums">
-                {dashboard?.verifiedRestaurants ?? 0} / {dashboard?.verifiedNgos ?? 0}
+                {analytics?.partnerActivity?.activeRestaurants ?? dashboard?.activeRestaurants ?? 0} /{' '}
+                {analytics?.partnerActivity?.activeNgos ?? dashboard?.activeNgos ?? 0}
               </p>
               <span className="text-label-sm text-on-surface-variant">
-                Restaurants / Verified NGOs
+                Est. {analytics?.estimatedMealsServed ?? 0} meals • {analytics?.foodRescuedKg ?? 0} kg
               </span>
             </article>
           </section>
+
+          {/* Visual Analytics Charts */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-lg">
+            <section className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+              <h2 className="font-headline text-title-lg text-on-surface">
+                Donations &amp; Food Rescued by Location
+              </h2>
+              {!(analytics?.donationsByLocation || []).length ? (
+                <p className="text-body-sm text-on-surface-variant">
+                  Location breakdown will appear as donation requests complete.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {analytics.donationsByLocation.map((loc) => {
+                    const maxUnits = Math.max(
+                      1,
+                      ...analytics.donationsByLocation.map((x) => x.totalUnits || 0)
+                    );
+                    const widthPct = Math.max(8, Math.round(((loc.totalUnits || 0) / maxUnits) * 100));
+                    return (
+                      <div key={loc.location} className="flex flex-col gap-1">
+                        <div className="flex justify-between text-body-sm">
+                          <span className="font-medium text-on-surface">{loc.location}</span>
+                          <span className="text-on-surface-variant tabular-nums">
+                            {loc.totalUnits} packs ({loc.completedRequests}/{loc.totalRequests} completed)
+                          </span>
+                        </div>
+                        <div className="h-2.5 w-full rounded-full bg-surface-container-low overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-primary"
+                            style={{ width: `${widthPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            <section className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
+              <h2 className="font-headline text-title-lg text-on-surface">
+                Rescue Activity Timeline (Orders &amp; Donations)
+              </h2>
+              {!(analytics?.timeline || []).length ? (
+                <p className="text-body-sm text-on-surface-variant">
+                  No completed transactions recorded in timeline yet.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-3">
+                  {analytics.timeline.map((row) => {
+                    const maxEvents = Math.max(
+                      1,
+                      ...analytics.timeline.map((t) => (t.orders || 0) + (t.donations || 0))
+                    );
+                    const orderPct = Math.round(((row.orders || 0) / maxEvents) * 100);
+                    const donPct = Math.round(((row.donations || 0) / maxEvents) * 100);
+                    return (
+                      <div key={row.date} className="flex flex-col gap-1">
+                        <div className="flex justify-between text-label-sm">
+                          <span className="font-mono text-on-surface">{row.date}</span>
+                          <span className="text-on-surface-variant tabular-nums">
+                            {row.orders} orders • {row.donations} donations ({row.donatedUnits} packs)
+                          </span>
+                        </div>
+                        <div className="h-2.5 w-full rounded-full bg-surface-container-low overflow-hidden flex">
+                          <div className="h-full bg-accent" style={{ width: `${orderPct}%` }} />
+                          <div className="h-full bg-primary" style={{ width: `${donPct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
 
           <section className="bg-surface border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
             <h2 className="font-headline text-title-lg text-on-surface">

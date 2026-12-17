@@ -1,13 +1,10 @@
 import { AppError } from '../utils/apiResponse.js';
-import { getConfiguredProvider } from './aiProviderService.js';
+import { classifyGeminiFailure, getSanitizedGeminiApiKey } from './aiProviderService.js';
 
 export const generateEmbedding = async (text) => {
-  const provider = getConfiguredProvider();
-  if (!provider) {
-    throw new AppError(
-      'Embedding service is not configured. Set GEMINI_API_KEY or OPENAI_API_KEY in backend .env.',
-      503
-    );
+  const apiKey = getSanitizedGeminiApiKey();
+  if (!apiKey) {
+    throw new AppError('AI assistant configuration is incomplete.', 502, null, 'AI_PROVIDER_CONFIG_ERROR');
   }
 
   const cleanText = String(text || '').trim().slice(0, 8000);
@@ -15,49 +12,33 @@ export const generateEmbedding = async (text) => {
     throw new AppError('Cannot generate embedding for empty text.', 400);
   }
 
-  if (provider === 'gemini') {
-    const model = process.env.EMBEDDING_MODEL || 'gemini-embedding-001';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:embedContent?key=${process.env.GEMINI_API_KEY}`;
-
-    const res = await fetch(url, {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  let res;
+  try {
+    const model = (process.env.EMBEDDING_MODEL || 'gemini-embedding-001').trim();
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:embedContent?key=${encodeURIComponent(apiKey)}`;
+    res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         content: { parts: [{ text: cleanText }] },
       }),
+      signal: controller.signal,
     });
-
-    const data = await res.json();
-    if (!res.ok) {
-      throw new AppError(data?.error?.message || 'Gemini embedding failed.', 502);
-    }
-    const values = data?.embedding?.values;
-    if (!Array.isArray(values) || values.length === 0) {
-      throw new AppError('Invalid embedding response from Gemini.', 502);
-    }
-    return values;
+  } catch {
+    throw new AppError('Unable to connect to the AI service. Please retry.', 503, null, 'AI_PROVIDER_UNAVAILABLE');
+  } finally {
+    clearTimeout(timer);
   }
 
-  const model = process.env.EMBEDDING_MODEL || 'text-embedding-3-small';
-  const res = await fetch('https://api.openai.com/v1/embeddings', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model,
-      input: cleanText,
-    }),
-  });
-
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new AppError(data?.error?.message || 'OpenAI embedding failed.', 502);
+    throw classifyGeminiFailure(res.status, data, 'embedding').appError;
   }
-  const values = data?.data?.[0]?.embedding;
+  const values = data?.embedding?.values;
   if (!Array.isArray(values) || values.length === 0) {
-    throw new AppError('Invalid embedding response from OpenAI.', 502);
+    throw new AppError('Invalid embedding response from Gemini.', 502);
   }
   return values;
 };

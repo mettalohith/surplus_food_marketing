@@ -19,8 +19,8 @@ SurplusGuard is a surplus-food marketplace backend built with Node.js, Express, 
 - **Concurrency-Safe Reservations**: MongoDB transactions (with automatic standalone fallback) and atomic conditional `$inc` updates prevent overselling and over-allocation
 - **Pickup Verification**: Unique 6-digit OTP pickup codes for both customer orders and NGO donation collections
 - **Geospatial Discovery**: GeoJSON `[longitude, latitude]` `2dsphere` indexes for nearby food search, category/price/deadline filtering, sorting, and pagination
-- **Payments Architecture**: Razorpay order creation & HMAC-SHA256 signature verification, plus a clearly labelled development sandbox mock when Razorpay keys are unconfigured
-- **Database-Backed Notifications**: Persistent notifications for order/donation lifecycle events, near-deadline reminders, and expirations, with optional SMTP email (`nodemailer`) and real-time subscriber hooks
+- **Payments Architecture**: Zero-fee **Pay at Pickup** (`cash_on_pickup`, `upi_on_pickup`) — orders begin in `pending` payment status and are confirmed `paid` only by authorized owning restaurant staff or administrators with audit trail tracking (no third-party payment gateway).
+- **Database-Backed Notifications**: Persistent MongoDB notifications for order/donation lifecycle events, near-deadline reminders, and expirations with real-time in-process subscriber hooks (no SMTP/email dependency)
 - **Image Uploads**: Multer validation (5MB limit, JPEG/PNG/WEBP) with Cloudinary cloud storage and automatic local `uploads/` fallback in development
 - **Real Transaction Dashboards & Analytics**: Calculated from actual completed orders and completed donations, keeping meal/portion units distinct
 
@@ -32,8 +32,8 @@ SurplusGuard is a surplus-food marketplace backend built with Node.js, Express, 
 - **Framework**: Express.js
 - **Database**: MongoDB & Mongoose
 - **Auth & Security**: `jsonwebtoken`, `bcryptjs`, `helmet`, `cors`, `express-rate-limit`, `cookie-parser`, `express-validator`
-- **Uploads & Media**: `multer`, `cloudinary` (with local fallback)
-- **Email**: `nodemailer` (optional)
+- **Storage**: `cloudinary` + `multer` (with local fallback in development)
+- **AI & Vector Search**: Exclusive Google Gemini (`GEMINI_API_KEY`, `gemini-embedding-001`) + MongoDB cosine similarity
 - **Testing**: `jest`, `supertest`, `mongodb-memory-server`
 
 ---
@@ -144,9 +144,9 @@ Required variables:
 - `CLIENT_URL=http://localhost:5173`
 
 Optional external integrations:
-- **Cloudinary**: Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`. If omitted, images are stored locally under `uploads/` and served at `/uploads/...`.
-- **Razorpay**: Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`. If omitted in `development`, `/api/payments/create-order` uses a clearly labelled `sandbox_mock` mode.
-- **Email (SMTP)**: Set `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASSWORD` for optional email notifications.
+- **Cloudinary**: Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`. If omitted in development, images are stored locally under `uploads/` and served at `/uploads/...`.
+- **Payments**: Operates purely via **Pay at Pickup** (no third-party payment gateway keys required).
+- **Maps & Speech**: OpenStreetMap (Nominatim + OSRM) and browser Web Speech API operate with zero API keys.
 
 ### 5. Seed Demo Database (Vijayawada)
 ```bash
@@ -261,10 +261,10 @@ All responses follow:
 - `PATCH /:id/verify-pickup` – Verify OTP `pickupCode` & complete collection (`restaurant`)
 - `PATCH /:id/cancel` – Cancel request & restore quantity (`ngo`)
 
-### Payments (`/api/payments`)
-- `POST /create-order` – Create Razorpay order (or `sandbox_mock` in dev)
-- `POST /verify` – Verify HMAC-SHA256 payment signature
-- `GET /:orderId` – View payment records for an order
+### Payments (`/api/payments` — Pay at Pickup)
+- `GET /my-payments` – Customer's Pay at Pickup payment records
+- `PATCH /:orderId/confirm-pickup` – Confirm Pay at Pickup collection (`restaurant` owner or `admin`)
+- `GET /:orderId` – View Pay at Pickup status & audit trail for an order
 
 ### Notifications (`/api/notifications`)
 - `GET /` – List notifications + unread count

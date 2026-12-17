@@ -5,11 +5,18 @@ import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorBanner from '../../components/ErrorBanner';
 import EmptyState from '../../components/EmptyState';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import { Modal, StatusBadge, Button } from '../../components/ui';
+import ActivityTimeline from '../../components/ActivityTimeline';
 import restaurantService from '../../services/restaurantService';
 import foodService from '../../services/foodService';
 import { useToast } from '../../context/ToastContext';
 import { extractErrorMessage, resolveAssetUrl } from '../../services/api';
-import { FALLBACK_FOOD_IMAGE, formatCurrency, formatDateTime } from '../../utils/formatters';
+import {
+  FALLBACK_FOOD_IMAGE,
+  formatCurrency,
+  formatDateTime,
+  getListingTemporalState,
+} from '../../utils/formatters';
 
 export const ManageListingsPage = () => {
   const { showToast } = useToast();
@@ -25,6 +32,7 @@ export const ManageListingsPage = () => {
 
   // Delete dialog
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [auditTarget, setAuditTarget] = useState(null);
 
   const loadListings = useCallback(async () => {
     setLoading(true);
@@ -167,7 +175,9 @@ export const ManageListingsPage = () => {
       ) : (
         <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-lg">
           {filtered.map((item) => {
-            const isImmutable = ['expired', 'removed', 'completed'].includes(item.status);
+            const isImmutable = ['expired', 'removed', 'completed', 'suspended'].includes(
+              item.status
+            );
             return (
               <article
                 key={item._id}
@@ -183,19 +193,12 @@ export const ManageListingsPage = () => {
                     className="w-full h-40 object-cover"
                   />
                   <div className="p-gutter-md flex flex-col gap-gutter-xs">
-                    <div className="flex items-center justify-between">
-                      {item.listingType === 'donation' ? (
-                        <span className="px-2 py-0.5 rounded-full bg-donation-highlight text-on-donation-highlight font-label text-label-sm">
-                          Free Donation
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full bg-discount-highlight text-on-discount-highlight font-label text-label-sm">
-                          Discounted
-                        </span>
-                      )}
-                      <span className="px-2 py-0.5 rounded-full bg-surface-container font-label text-label-sm capitalize">
-                        {item.status.replace(/_/g, ' ')}
-                      </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <StatusBadge
+                        status={item.listingType}
+                        label={item.listingType === 'donation' ? 'Free Donation' : 'Discounted'}
+                      />
+                      <StatusBadge status={item.status} />
                     </div>
                     <h2 className="font-headline text-title-lg text-on-surface">{item.foodName}</h2>
                     <p className="text-body-sm text-on-surface-variant">
@@ -207,12 +210,30 @@ export const ManageListingsPage = () => {
                           )})`}
                     </p>
                     <p className="text-body-sm text-on-surface-variant">
-                      Pickup deadline: {formatDateTime(item.pickupDeadline)}
+                      Prepared: {formatDateTime(item.preparedAt || item.preparationDateTime)}
                     </p>
+                    <p className="text-body-sm text-on-surface-variant">
+                      Published: {formatDateTime(item.publishedAt || item.listedAt || item.createdAt)}
+                    </p>
+                    <p className="text-body-sm text-on-surface-variant">
+                      Available from: {formatDateTime(item.availableFrom || item.pickupStartTime)}
+                    </p>
+                    <p className="text-body-sm text-on-surface-variant">
+                      Deadline: {formatDateTime(item.expiresAt || item.pickupDeadline)} (
+                      <span className="font-semibold text-primary">
+                        {getListingTemporalState(item).countdownText}
+                      </span>
+                      )
+                    </p>
+                    {item.status === 'suspended' && item.suspendedReason && (
+                      <p className="text-body-sm text-error bg-error-container rounded px-2 py-1">
+                        Suspended: {item.suspendedReason}
+                      </p>
+                    )}
                   </div>
                 </div>
 
-                <div className="px-gutter-md pb-gutter-md pt-gutter-sm border-t border-outline-variant flex gap-gutter-sm">
+                <div className="px-gutter-md pb-gutter-md pt-gutter-sm border-t border-outline-variant flex flex-wrap gap-gutter-sm">
                   <button
                     type="button"
                     disabled={isImmutable}
@@ -228,6 +249,13 @@ export const ManageListingsPage = () => {
                     className="flex-1 py-2 rounded border border-outline-variant font-label text-label-sm hover:bg-surface-container disabled:opacity-40"
                   >
                     {item.status === 'paused' ? 'Resume' : 'Pause'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuditTarget(item)}
+                    className="py-2 px-3 rounded border border-outline-variant font-label text-label-sm hover:bg-surface-container"
+                  >
+                    Audit
                   </button>
                   <button
                     type="button"
@@ -340,6 +368,24 @@ export const ManageListingsPage = () => {
         onCancel={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
       />
+
+      <Modal
+        open={Boolean(auditTarget)}
+        onClose={() => setAuditTarget(null)}
+        title={`Listing Audit History — ${auditTarget?.foodName || ''}`}
+        subtitle="System-recorded timeline of creation, permitted edits, status transitions, and moderation."
+        footer={
+          <Button variant="secondary" onClick={() => setAuditTarget(null)}>
+            Close
+          </Button>
+        }
+      >
+        <ActivityTimeline
+          items={auditTarget?.auditHistory || []}
+          title=""
+          emptyMessage="No audit history events recorded for this listing yet."
+        />
+      </Modal>
     </PortalLayout>
   );
 };

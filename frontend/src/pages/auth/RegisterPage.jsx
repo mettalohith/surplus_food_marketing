@@ -1,17 +1,26 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth, getRoleDashboardPath } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
+import { Alert, Button, Input, PasswordInput, Select } from '../../components/ui';
 import { extractErrorMessage } from '../../services/api';
 import locationService from '../../services/locationService';
-import { VIJAYAWADA_LOCATIONS } from '../../utils/formatters';
+import { POPULAR_LOCATIONS } from '../../utils/formatters';
+
+const CITY_PRESETS = POPULAR_LOCATIONS.filter((l) => Array.isArray(l.coords));
 
 export const RegisterPage = () => {
   const { register } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  const [role, setRole] = useState('customer');
+  const initialRoleParam = searchParams.get('role');
+  const [role, setRole] = useState(
+    ['customer', 'restaurant', 'ngo', 'admin'].includes(initialRoleParam)
+      ? initialRoleParam
+      : 'customer'
+  );
   const [submitting, setSubmitting] = useState(false);
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState('');
@@ -21,8 +30,9 @@ export const RegisterPage = () => {
     email: '',
     phone: '',
     password: '',
-    address: 'Benz Circle, Vijayawada, AP',
-    locationIdx: 1,
+    confirmPassword: '',
+    address: '',
+    locationIdx: 0,
     customCoords: null,
     // Restaurant
     restaurantName: '',
@@ -62,16 +72,26 @@ export const RegisterPage = () => {
     if (role === 'admin') return;
 
     setError('');
+    if (form.password !== form.confirmPassword) {
+      setError('Passwords do not match. Please confirm your password.');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const selectedLoc = VIJAYAWADA_LOCATIONS[form.locationIdx] || VIJAYAWADA_LOCATIONS[1];
+      const selectedLoc = CITY_PRESETS[form.locationIdx] || CITY_PRESETS[0];
       const payload = {
-        name: role === 'ngo' ? form.organizationName || form.contactPerson : role === 'restaurant' ? form.ownerName : form.name,
-        email: form.email,
-        phone: form.phone,
+        name:
+          role === 'ngo'
+            ? form.organizationName || form.contactPerson
+            : role === 'restaurant'
+            ? form.ownerName
+            : form.name,
+        email: form.email.trim(),
+        phone: form.phone.trim(),
         password: form.password,
         role,
-        address: form.address,
+        address: form.address.trim(),
         location: {
           type: 'Point',
           coordinates: Array.isArray(form.customCoords) ? form.customCoords : selectedLoc.coords,
@@ -79,23 +99,23 @@ export const RegisterPage = () => {
       };
 
       if (role === 'restaurant') {
-        payload.restaurantName = form.restaurantName;
+        payload.restaurantName = form.restaurantName.trim();
         payload.restaurantType = form.restaurantType;
-        payload.ownerName = form.ownerName;
-        payload.foodSafetyLicenseNumber = form.foodSafetyLicenseNumber;
+        payload.ownerName = form.ownerName.trim();
+        payload.foodSafetyLicenseNumber = form.foodSafetyLicenseNumber.trim();
       }
 
       if (role === 'ngo') {
-        payload.organizationName = form.organizationName;
+        payload.organizationName = form.organizationName.trim();
         payload.organizationType = form.organizationType;
-        payload.registrationNumber = form.registrationNumber;
-        payload.contactPerson = form.contactPerson;
+        payload.registrationNumber = form.registrationNumber.trim();
+        payload.contactPerson = form.contactPerson.trim();
       }
 
       const data = await register(payload);
       showToast(
         role === 'customer'
-          ? 'Account created! Welcome to SurplusGuard.'
+          ? 'Account created! Welcome to SurplusGuard AI.'
           : 'Registration submitted! Account is pending admin verification.',
         'success'
       );
@@ -111,7 +131,7 @@ export const RegisterPage = () => {
     {
       id: 'customer',
       icon: 'person',
-      iconBg: 'bg-primary-container text-on-primary-container',
+      iconBg: 'bg-primary-container text-primary-forest',
       title: 'Customer',
       desc: 'Discover & buy discounted surplus meals nearby.',
     },
@@ -125,7 +145,7 @@ export const RegisterPage = () => {
     {
       id: 'ngo',
       icon: 'volunteer_activism',
-      iconBg: 'bg-donation-highlight text-on-donation-highlight',
+      iconBg: 'bg-muted-sage text-primary-forest',
       title: 'NGO / Orphanage',
       desc: 'Request & collect free food donations for people in need.',
     },
@@ -140,17 +160,17 @@ export const RegisterPage = () => {
 
   return (
     <div className="bg-background text-on-background font-body min-h-screen flex flex-col">
-      <header className="bg-surface border-b border-outline-variant">
+      <header className="sg-glass border-b border-outline-variant">
         <div className="max-w-7xl mx-auto px-gutter-md lg:px-gutter-lg h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-gutter-sm">
-            <span className="w-9 h-9 rounded bg-primary text-on-primary flex items-center justify-center">
+            <span className="w-9 h-9 rounded bg-primary-forest text-electric-lime flex items-center justify-center shadow-sm">
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 eco
               </span>
             </span>
-            <span className="font-headline text-title-lg text-on-surface">SurplusGuard</span>
+            <span className="font-headline text-title-lg text-on-surface">SurplusGuard AI</span>
           </Link>
-          <Link to="/login" className="font-label text-label-lg text-primary hover:underline">
+          <Link to="/login" className="font-label text-label-md text-primary hover:underline">
             Already have an account? Login
           </Link>
         </div>
@@ -159,10 +179,10 @@ export const RegisterPage = () => {
       <main className="flex-1 max-w-5xl w-full mx-auto px-gutter-md lg:px-gutter-lg py-gutter-xl flex flex-col gap-gutter-xl">
         <div className="text-center max-w-2xl mx-auto flex flex-col gap-gutter-xs">
           <h1 className="font-headline text-headline-lg-mobile sm:text-headline-lg text-on-surface">
-            Join SurplusGuard
+            Join SurplusGuard AI
           </h1>
           <p className="text-body-md text-on-surface-variant">
-            Select your role below to create your account and start reducing food waste.
+            Select your role below to create your account and prevent food waste before it becomes waste.
           </p>
         </div>
 
@@ -180,8 +200,8 @@ export const RegisterPage = () => {
                 }}
                 className={`text-left bg-surface rounded-lg p-gutter-md flex flex-col gap-gutter-xs transition-all ${
                   active
-                    ? 'border-2 border-primary shadow-sm'
-                    : 'border border-outline-variant hover:border-primary'
+                    ? 'border-2 border-primary shadow-md'
+                    : 'border border-outline-variant hover:border-primary shadow-sm'
                 }`}
               >
                 <span className={`w-10 h-10 rounded-md flex items-center justify-center ${c.iconBg}`}>
@@ -197,15 +217,8 @@ export const RegisterPage = () => {
         </section>
 
         {/* Registration Forms */}
-        <section className="bg-surface border border-outline-variant rounded-lg p-gutter-lg sm:p-gutter-xl shadow-sm">
-          {error && (
-            <div
-              role="alert"
-              className="mb-gutter-md bg-error-container border border-error text-on-error-container rounded-md p-gutter-sm text-body-sm font-medium"
-            >
-              {error}
-            </div>
-          )}
+        <section className="bg-surface border border-outline-variant rounded-xl p-gutter-lg sm:p-gutter-xl shadow-sm">
+          {error && <Alert variant="error" className="mb-gutter-md">{error}</Alert>}
 
           {role === 'admin' ? (
             <div className="flex flex-col items-center text-center gap-gutter-md py-gutter-lg max-w-lg mx-auto">
@@ -223,7 +236,7 @@ export const RegisterPage = () => {
               </p>
               <Link
                 to="/login"
-                className="bg-primary text-on-primary px-gutter-lg py-2.5 rounded font-label text-label-lg hover:bg-on-primary-container transition-colors"
+                className="bg-primary-forest text-warm-ivory px-gutter-lg py-2.5 rounded font-label text-label-lg hover:bg-primary transition-colors"
               >
                 Go to Admin Login
               </Link>
@@ -240,107 +253,83 @@ export const RegisterPage = () => {
                   {role === 'customer' &&
                     'Create a free account to browse discounted meals in your city.'}
                   {role === 'restaurant' &&
-                    'Register your kitchen. FSSAI license verification is reviewed by our admin team.'}
+                    'Register your kitchen. Valid FSSAI numbers (including demo numbers in prototype mode) are supported.'}
                   {role === 'ngo' &&
                     'Register your charitable organization to request free surplus food donations.'}
                 </p>
               </div>
 
               {role === 'customer' && (
-                <label className="flex flex-col gap-gutter-xs">
-                  <span className="font-label text-label-md text-on-surface">Full Name</span>
-                  <input
-                    type="text"
-                    required
-                    value={form.name}
-                    onChange={(e) => updateField('name', e.target.value)}
-                    placeholder="Ananya Sharma"
-                    className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md focus:border-primary focus:ring-primary"
-                  />
-                </label>
+                <Input
+                  label="Full Name"
+                  required
+                  value={form.name}
+                  onChange={(e) => updateField('name', e.target.value)}
+                  placeholder="Ananya Sharma"
+                />
               )}
 
               {role === 'restaurant' && (
                 <>
-                  <label className="flex flex-col gap-gutter-xs">
-                    <span className="font-label text-label-md text-on-surface">Restaurant Name</span>
-                    <input
-                      type="text"
-                      required
-                      value={form.restaurantName}
-                      onChange={(e) => updateField('restaurantName', e.target.value)}
-                      placeholder="Green Leaf Restaurant"
-                      className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md focus:border-primary focus:ring-primary"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-gutter-xs">
-                    <span className="font-label text-label-md text-on-surface">Owner Name</span>
-                    <input
-                      type="text"
-                      required
-                      value={form.ownerName}
-                      onChange={(e) => updateField('ownerName', e.target.value)}
-                      placeholder="Ramesh Rao"
-                      className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md focus:border-primary focus:ring-primary"
-                    />
-                  </label>
+                  <Input
+                    label="Restaurant Name"
+                    required
+                    value={form.restaurantName}
+                    onChange={(e) => updateField('restaurantName', e.target.value)}
+                    placeholder="Green Leaf Restaurant"
+                  />
+                  <Input
+                    label="Owner Name"
+                    required
+                    value={form.ownerName}
+                    onChange={(e) => updateField('ownerName', e.target.value)}
+                    placeholder="Ramesh Rao"
+                  />
                 </>
               )}
 
               {role === 'ngo' && (
                 <>
-                  <label className="flex flex-col gap-gutter-xs">
-                    <span className="font-label text-label-md text-on-surface">Organization Name</span>
-                    <input
-                      type="text"
-                      required
-                      value={form.organizationName}
-                      onChange={(e) => updateField('organizationName', e.target.value)}
-                      placeholder="Hope Foundation"
-                      className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md focus:border-primary focus:ring-primary"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-gutter-xs">
-                    <span className="font-label text-label-md text-on-surface">Contact Person</span>
-                    <input
-                      type="text"
-                      required
-                      value={form.contactPerson}
-                      onChange={(e) => updateField('contactPerson', e.target.value)}
-                      placeholder="Arjun Verma"
-                      className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md focus:border-primary focus:ring-primary"
-                    />
-                  </label>
+                  <Input
+                    label="Organization Name"
+                    required
+                    value={form.organizationName}
+                    onChange={(e) => updateField('organizationName', e.target.value)}
+                    placeholder="Hope Foundation"
+                  />
+                  <Input
+                    label="Contact Person"
+                    required
+                    value={form.contactPerson}
+                    onChange={(e) => updateField('contactPerson', e.target.value)}
+                    placeholder="Arjun Verma"
+                  />
                 </>
               )}
 
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Email</span>
-                <input
-                  type="email"
-                  required
-                  value={form.email}
-                  onChange={(e) => updateField('email', e.target.value)}
-                  placeholder="you@example.in"
-                  className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md focus:border-primary focus:ring-primary"
-                />
-              </label>
+              <Input
+                label="Email"
+                type="email"
+                required
+                value={form.email}
+                onChange={(e) => updateField('email', e.target.value)}
+                placeholder="you@example.in"
+              />
 
-              <label className="flex flex-col gap-gutter-xs">
-                <span className="font-label text-label-md text-on-surface">Phone Number</span>
-                <input
-                  type="tel"
-                  required
-                  value={form.phone}
-                  onChange={(e) => updateField('phone', e.target.value)}
-                  placeholder="+91 98480 12345"
-                  className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md focus:border-primary focus:ring-primary"
-                />
-              </label>
+              <Input
+                label="Phone Number"
+                type="tel"
+                required
+                value={form.phone}
+                onChange={(e) => updateField('phone', e.target.value)}
+                placeholder="+91 98480 12345"
+              />
 
-              <div className="flex flex-col gap-gutter-xs">
+              <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-label text-label-md text-on-surface">City Area (Geo Location)</span>
+                  <span className="font-label text-label-md text-on-surface">
+                    City Area (Geo Location)
+                  </span>
                   <button
                     type="button"
                     onClick={handleDetectLocation}
@@ -350,20 +339,19 @@ export const RegisterPage = () => {
                     {locating ? 'Detecting...' : 'Use Live GPS'}
                   </button>
                 </div>
-                <select
+                <Select
                   value={form.locationIdx}
                   onChange={(e) => {
                     updateField('locationIdx', Number(e.target.value));
                     updateField('customCoords', null);
                   }}
-                  className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md focus:border-primary focus:ring-primary"
                 >
-                  {VIJAYAWADA_LOCATIONS.map((loc, idx) => (
+                  {CITY_PRESETS.map((loc, idx) => (
                     <option key={loc.label} value={idx}>
                       {loc.label}
                     </option>
                   ))}
-                </select>
+                </Select>
                 {Array.isArray(form.customCoords) && (
                   <span className="text-label-sm text-primary">
                     Using live GPS: {form.customCoords[1].toFixed(4)}, {form.customCoords[0].toFixed(4)}
@@ -371,109 +359,89 @@ export const RegisterPage = () => {
                 )}
               </div>
 
-              <label className="flex flex-col gap-gutter-xs md:col-span-2">
-                <span className="font-label text-label-md text-on-surface">Full Address</span>
-                <input
-                  type="text"
-                  required
-                  value={form.address}
-                  onChange={(e) => updateField('address', e.target.value)}
-                  placeholder="Plot 14, MG Road, Benz Circle, Vijayawada, AP 520010"
-                  className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md focus:border-primary focus:ring-primary"
-                />
-              </label>
+              <Input
+                label="Full Address"
+                required
+                className="md:col-span-2"
+                value={form.address}
+                onChange={(e) => updateField('address', e.target.value)}
+                placeholder="Street, Area, City, State & PIN code"
+              />
 
               {role === 'restaurant' && (
                 <>
-                  <label className="flex flex-col gap-gutter-xs">
-                    <span className="font-label text-label-md text-on-surface">Restaurant Type</span>
-                    <select
-                      value={form.restaurantType}
-                      onChange={(e) => updateField('restaurantType', e.target.value)}
-                      className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md focus:border-primary focus:ring-primary"
-                    >
-                      <option value="restaurant">Restaurant</option>
-                      <option value="bakery">Bakery &amp; Cafe</option>
-                      <option value="hotel">Hotel Kitchen</option>
-                      <option value="canteen">Canteen / Catering</option>
-                      <option value="cafe">Cafe</option>
-                    </select>
-                  </label>
-                  <label className="flex flex-col gap-gutter-xs">
-                    <span className="font-label text-label-md text-on-surface">
-                      Food-Safety License (FSSAI Number)
-                    </span>
-                    <input
-                      type="text"
-                      required
-                      value={form.foodSafetyLicenseNumber}
-                      onChange={(e) => updateField('foodSafetyLicenseNumber', e.target.value)}
-                      placeholder="10124001000482"
-                      className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md font-mono focus:border-primary focus:ring-primary"
-                    />
-                  </label>
+                  <Select
+                    label="Restaurant Type"
+                    value={form.restaurantType}
+                    onChange={(e) => updateField('restaurantType', e.target.value)}
+                  >
+                    <option value="restaurant">Restaurant</option>
+                    <option value="bakery">Bakery &amp; Cafe</option>
+                    <option value="hotel">Hotel Kitchen</option>
+                    <option value="canteen">Canteen / Catering</option>
+                    <option value="cafe">Cafe</option>
+                  </Select>
+                  <Input
+                    label="Food-Safety License (FSSAI Number)"
+                    required
+                    value={form.foodSafetyLicenseNumber}
+                    onChange={(e) => updateField('foodSafetyLicenseNumber', e.target.value)}
+                    placeholder="10124001000482"
+                    inputClassName="font-mono"
+                  />
                 </>
               )}
 
               {role === 'ngo' && (
                 <>
-                  <label className="flex flex-col gap-gutter-xs">
-                    <span className="font-label text-label-md text-on-surface">Organization Type</span>
-                    <select
-                      value={form.organizationType}
-                      onChange={(e) => updateField('organizationType', e.target.value)}
-                      className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md focus:border-primary focus:ring-primary"
-                    >
-                      <option value="ngo">Registered NGO</option>
-                      <option value="orphanage">Orphanage</option>
-                      <option value="shelter">Community Shelter</option>
-                      <option value="charity">Charitable Trust</option>
-                      <option value="community_kitchen">Community Kitchen</option>
-                    </select>
-                  </label>
-                  <label className="flex flex-col gap-gutter-xs">
-                    <span className="font-label text-label-md text-on-surface">
-                      Registration / 80G Verification ID
-                    </span>
-                    <input
-                      type="text"
-                      required
-                      value={form.registrationNumber}
-                      onChange={(e) => updateField('registrationNumber', e.target.value)}
-                      placeholder="AP/VJA/NGO/2019/0412"
-                      className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md font-mono focus:border-primary focus:ring-primary"
-                    />
-                  </label>
+                  <Select
+                    label="Organization Type"
+                    value={form.organizationType}
+                    onChange={(e) => updateField('organizationType', e.target.value)}
+                  >
+                    <option value="ngo">Registered NGO</option>
+                    <option value="orphanage">Orphanage</option>
+                    <option value="shelter">Community Shelter</option>
+                    <option value="charity">Charitable Trust</option>
+                    <option value="community_kitchen">Community Kitchen</option>
+                  </Select>
+                  <Input
+                    label="Registration / 80G Verification ID"
+                    required
+                    value={form.registrationNumber}
+                    onChange={(e) => updateField('registrationNumber', e.target.value)}
+                    placeholder="AP/VJA/NGO/2019/0412"
+                    inputClassName="font-mono"
+                  />
                 </>
               )}
 
-              <label className="flex flex-col gap-gutter-xs md:col-span-2">
-                <span className="font-label text-label-md text-on-surface">Password</span>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={form.password}
-                  onChange={(e) => updateField('password', e.target.value)}
-                  placeholder="Minimum 6 characters"
-                  className="rounded border border-outline-variant px-gutter-md py-2.5 text-body-md focus:border-primary focus:ring-primary"
-                />
-              </label>
+              <PasswordInput
+                label="Password (min 6 characters)"
+                required
+                minLength={6}
+                value={form.password}
+                onChange={(e) => updateField('password', e.target.value)}
+                placeholder="Create a strong password"
+              />
+
+              <PasswordInput
+                label="Confirm Password"
+                required
+                minLength={6}
+                value={form.confirmPassword}
+                onChange={(e) => updateField('confirmPassword', e.target.value)}
+                placeholder="Re-enter your password"
+              />
 
               <div className="md:col-span-2 pt-gutter-sm">
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full sm:w-auto bg-primary text-on-primary px-gutter-xl py-3 rounded font-label text-label-lg hover:bg-on-primary-container transition-colors disabled:opacity-60"
-                >
-                  {submitting
-                    ? 'Creating account...'
-                    : role === 'customer'
+                <Button type="submit" size="lg" loading={submitting} className="w-full sm:w-auto">
+                  {role === 'customer'
                     ? 'Create Customer Account'
                     : role === 'restaurant'
                     ? 'Submit Restaurant Registration'
                     : 'Submit NGO Verification'}
-                </button>
+                </Button>
               </div>
             </form>
           )}
